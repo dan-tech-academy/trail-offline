@@ -41,9 +41,7 @@ class _TrailHomeState extends State<TrailHome> {
   Trail? _trail;
   Trail? _pendingRecording;
   Timer? _clock;
-  String? _areaName;
-  int? _areaZoom;
-  int? _areaMinZoom;
+  OfflineRegion? _activeRegion;
   int _page = 0;
   int _revision = 0;
   bool _ready = false;
@@ -430,9 +428,7 @@ class _TrailHomeState extends State<TrailHome> {
       _plan.clear();
       _cacheOnly = true;
       _style = MapStyle.usgs;
-      _areaName = region.name;
-      _areaZoom = region.maxZoom;
-      _areaMinZoom = region.minZoom;
+      _activeRegion = region;
       _revision++;
     });
     if (_ready) {
@@ -468,8 +464,8 @@ class _TrailHomeState extends State<TrailHome> {
         setState(() {
           _regions = regions;
           _revision++;
-          if (_areaName == region.name) {
-            _areaName = null;
+          if (_activeRegion?.id == region.id) {
+            _activeRegion = null;
             _cacheOnly = false;
           }
         });
@@ -492,7 +488,7 @@ class _TrailHomeState extends State<TrailHome> {
       setState(() {
         _style = selected;
         _cacheOnly = false;
-        _areaName = null;
+        _activeRegion = null;
       });
     }
   }
@@ -572,8 +568,8 @@ class _TrailHomeState extends State<TrailHome> {
                               store: _tiles,
                               revision: _revision,
                               cacheOnly: renderOffline,
-                              offlineMaxZoom: _areaZoom,
-                              offlineMinZoom: _areaMinZoom,
+                              offlineMaxZoom: _activeRegion?.maxZoom,
+                              offlineMinZoom: _activeRegion?.minZoom,
                               onReady: () => _ready = true,
                               onTap: _tapMap,
                               position: _gps.position,
@@ -840,7 +836,7 @@ class _TrailHomeState extends State<TrailHome> {
           ),
           const SizedBox(height: 3),
           Text(
-            _areaName ?? _trail?.name ?? 'Explore the terrain',
+            _activeRegion?.name ?? _trail?.name ?? 'Explore the terrain',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

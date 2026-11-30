@@ -13,15 +13,17 @@ import '../core/tile_math.dart';
 import '../core/trail.dart';
 import '../data/maps.dart';
 import '../data/pro.dart';
+import '../data/recording_draft.dart';
 import '../data/trails.dart';
 import 'design.dart';
 import 'map_view.dart';
 import 'sheets.dart';
 
 class TrailHome extends StatefulWidget {
-  const TrailHome({super.key, this.tileStore});
+  const TrailHome({super.key, this.tileStore, this.recordingDraftStore});
 
   final TileStore? tileStore;
+  final RecordingDraftStore? recordingDraftStore;
 
   @override
   State<TrailHome> createState() => _TrailHomeState();
@@ -30,6 +32,7 @@ class TrailHome extends StatefulWidget {
 class _TrailHomeState extends State<TrailHome> {
   final _gps = GpsRecorder();
   late final _tiles = widget.tileStore ?? TileStore();
+  late final _draftStore = widget.recordingDraftStore ?? RecordingDraftStore();
   final _library = TrailLibrary();
   final _elevations = Elevations();
   final _pro = ProAccess();
@@ -38,11 +41,14 @@ class _TrailHomeState extends State<TrailHome> {
   final _plan = <LatLng>[];
   final _trailSubtitles = Expando<String>();
   late final Future<bool> _libraryLoaded;
+  late final Future<void> _draftLoaded;
   List<Trail> _trails = [];
   List<OfflineRegion> _regions = [];
   MapStyle _style = MapStyle.topo;
   Trail? _trail;
   Trail? _pendingRecording;
+  RecordingDraft? _recoveredRecording;
+  String? _recordingName;
   Timer? _clock;
   OfflineRegion? _activeRegion;
   int _page = 0;
@@ -55,6 +61,8 @@ class _TrailHomeState extends State<TrailHome> {
   bool _starting = false;
   bool _finishing = false;
   bool _savingRecording = false;
+  int _checkpointsInFlight = 0;
+  bool _draftWarningShown = false;
 
   bool get _recording => _gps.state != RecordingState.idle;
 
@@ -64,7 +72,62 @@ class _TrailHomeState extends State<TrailHome> {
     _gps.addListener(_refresh);
     _pro.addListener(_refresh);
     _libraryLoaded = _loadLibrary();
+    _draftLoaded = _restoreRecording();
     unawaited(_load());
+  }
+
+  Future<void> _restoreRecording() async {
+    try {
+      final draft = await _draftStore.load();
+      if (!mounted || draft == null) return;
+      if (draft.state == RecordingState.idle &&
+          await _libraryLoaded &&
+          _trails.any(
+            (trail) =>
+                jsonEncode(trail.toJson()) == jsonEncode(draft.trail.toJson()),
+          )) {
+        await _draftStore.clear();
+        return;
+      }
+      if (mounted) setState(() => _recoveredRecording = draft);
+    } catch (_) {
+      _draftWarningShown = true;
+      _message(
+        'Could not restore the previous recording. Recovery may be unavailable.',
+      );
+    }
+  }
+
+  String _newRecordingName() {
+    final date = DateTime.now();
+    return 'Trail · ${date.month}/${date.day}';
+  }
+
+  Future<void> _writeDraft(RecordingDraft draft) async {
+    try {
+      await _draftStore.save(draft);
+    } catch (_) {
+      if (!_draftWarningShown) {
+        _draftWarningShown = true;
+        _message(
+          'Could not back up this recording. Finish and save before closing the app.',
+        );
+      }
+    }
+  }
+
+  Future<void> _checkpointRecording({bool force = false}) async {
+    if (!_recording || _finishing || (_checkpointsInFlight > 0 && !force)) {
+      return;
+    }
+    final trail = _gps.snapshot(_recordingName ?? _newRecordingName());
+    if (trail.points.isEmpty && trail.waypoints.isEmpty) return;
+    _checkpointsInFlight++;
+    try {
+      await _writeDraft(RecordingDraft(trail, _gps.state));
+    } finally {
+      _checkpointsInFlight--;
+    }
   }
 
   Future<bool> _loadLibrary() async {
@@ -135,18 +198,29 @@ class _TrailHomeState extends State<TrailHome> {
     }
   }
 
-  Future<void> _start() async {
-    if (_pendingRecording != null || _finishing) return;
+  Future<void> _start({RecordingDraft? recovered}) async {
+    if (_pendingRecording != null || _finishing || _starting) return;
     setState(() => _starting = true);
     try {
-      await _gps.start();
+      await _draftLoaded;
+      if (!mounted || _recoveredRecording != recovered) return;
+      _recordingName = recovered?.trail.name ?? _newRecordingName();
+      await _gps.start(
+        recovered: recovered?.trail,
+        paused: recovered?.state == RecordingState.paused,
+      );
       if (!mounted) return;
       setState(() {
+        _recoveredRecording = null;
         _trail = null;
         _plan.clear();
         _planning = false;
       });
-      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+      _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
+        _refresh();
+        if (timer.tick.isEven) unawaited(_checkpointRecording());
+      });
+      unawaited(_checkpointRecording(force: true));
     } catch (e) {
       _message(_error(e));
     } finally {
@@ -159,19 +233,13 @@ class _TrailHomeState extends State<TrailHome> {
     setState(() => _finishing = true);
     _clock?.cancel();
     try {
-      final date = DateTime.now();
-      final title = 'Trail · ${date.month}/${date.day}';
-      final trail = await _gps.stop(title);
+      final trail = await _gps.stop(_recordingName ?? _newRecordingName());
       if (trail.points.isEmpty && trail.waypoints.isEmpty) {
         _message('No GPS points were recorded.');
         return;
       }
       if (!mounted) return;
-      setState(() {
-        _trail = trail;
-        _pendingRecording = trail;
-      });
-      await _saveRecording();
+      await _finishRecording(trail);
     } catch (e) {
       _message(_error(e));
     } finally {
@@ -179,12 +247,30 @@ class _TrailHomeState extends State<TrailHome> {
     }
   }
 
-  Future<void> _saveRecording() async {
+  Future<void> _finishRecording(Trail trail) async {
+    setState(() {
+      _recoveredRecording = null;
+      _trail = trail;
+      _pendingRecording = trail;
+    });
+    final backup = _writeDraft(RecordingDraft(trail, RecordingState.idle));
+    await _saveRecording(backup: backup);
+  }
+
+  Future<void> _saveRecording({Future<void>? backup}) async {
     final trail = _pendingRecording;
     if (trail == null || _savingRecording) return;
     setState(() => _savingRecording = true);
     try {
+      await backup;
       await _save(trail);
+      try {
+        await _draftStore.clear();
+      } catch (_) {
+        _message(
+          'Recording saved, but its recovery copy could not be cleared.',
+        );
+      }
       if (!mounted) return;
       setState(() => _pendingRecording = null);
       await _details(trail);
@@ -221,7 +307,10 @@ class _TrailHomeState extends State<TrailHome> {
       final path = result.image != null
           ? await _library.keepPhoto(result.image!)
           : null;
-      if (_recording) _gps.waypoint(result.name, path);
+      if (_recording) {
+        _gps.waypoint(result.name, path);
+        unawaited(_checkpointRecording(force: true));
+      }
     } catch (e) {
       _message(_error(e));
     }
@@ -537,7 +626,7 @@ class _TrailHomeState extends State<TrailHome> {
     final renderOffline = _cacheOnly && !_selecting;
     final trail = _recording
         ? _gps.snapshot('Current recording')
-        : _pendingRecording ?? _trail;
+        : _pendingRecording ?? _recoveredRecording?.trail ?? _trail;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -716,6 +805,7 @@ class _TrailHomeState extends State<TrailHome> {
               '${fix.heading.isFinite && fix.heading >= 0 ? '  •  ${fix.heading.round()}°' : ''}';
     final Widget body;
     final pendingRecording = _pendingRecording;
+    final recoveredRecording = _recoveredRecording;
     if (pendingRecording != null) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,6 +827,39 @@ class _TrailHomeState extends State<TrailHome> {
                     ? null
                     : () => _export(pendingRecording),
                 child: const Text('Export GPX'),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (recoveredRecording != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Recovered recording',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
+          Text(
+            recoveredRecording.state == RecordingState.paused
+                ? 'This recording was paused.'
+                : recoveredRecording.trail.name,
+          ),
+          Wrap(
+            spacing: 7,
+            children: [
+              if (recoveredRecording.state != RecordingState.idle)
+                FilledButton(
+                  onPressed: _starting
+                      ? null
+                      : () => _start(recovered: recoveredRecording),
+                  child: const Text('Resume recording'),
+                ),
+              TextButton(
+                onPressed: _starting
+                    ? null
+                    : () => _finishRecording(recoveredRecording.trail),
+                child: const Text('Save recovered track'),
               ),
             ],
           ),
@@ -848,7 +971,10 @@ class _TrailHomeState extends State<TrailHome> {
                 icon: const Icon(CupertinoIcons.flag),
               ),
               TextButton.icon(
-                onPressed: _gps.togglePause,
+                onPressed: () {
+                  _gps.togglePause();
+                  unawaited(_checkpointRecording(force: true));
+                },
                 icon: Icon(paused ? CupertinoIcons.play : CupertinoIcons.pause),
                 label: Text(paused ? 'Resume' : 'Pause'),
               ),

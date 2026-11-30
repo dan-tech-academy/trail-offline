@@ -122,11 +122,12 @@ class GpsRecorder extends ChangeNotifier {
   String? error;
   StreamSubscription<Position>? _stream;
   final _stopwatch = Stopwatch();
+  Duration _restoredElapsed = Duration.zero;
   final _segments = <List<TrailPoint>>[];
   final _waypoints = <TrailPoint>[];
   bool _disposed = false;
 
-  Duration get elapsed => _stopwatch.elapsed;
+  Duration get elapsed => _restoredElapsed + _stopwatch.elapsed;
 
   Future<void> follow({bool requestPermission = true}) async {
     if (!await Geolocator.isLocationServiceEnabled()) {
@@ -202,22 +203,25 @@ class GpsRecorder extends ChangeNotifier {
           );
   }
 
-  Future<void> start() async {
+  Future<void> start({Trail? recovered, bool paused = false}) async {
     if (state != RecordingState.idle) return;
     _segments
       ..clear()
+      ..addAll(recovered?.segments.map((segment) => List.of(segment)) ?? [])
       ..add([]);
-    _waypoints.clear();
-    state = RecordingState.recording;
+    _waypoints
+      ..clear()
+      ..addAll(recovered?.waypoints ?? []);
+    _restoredElapsed = recovered?.elapsed ?? Duration.zero;
+    state = paused ? RecordingState.paused : RecordingState.recording;
     try {
       await follow();
     } catch (_) {
       state = RecordingState.idle;
       rethrow;
     }
-    _stopwatch
-      ..reset()
-      ..start();
+    _stopwatch.reset();
+    if (!paused) _stopwatch.start();
     if (!_disposed) notifyListeners();
   }
 

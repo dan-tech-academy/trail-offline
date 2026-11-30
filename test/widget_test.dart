@@ -127,6 +127,53 @@ void main() {
     ],
   );
 
+  testWidgets('GPS centering stays tappable while recording in landscape', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(720, 320));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final geolocator = _TestGeolocator();
+    addTearDown(geolocator.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrailHome(
+          tileStore: _TestTileStore(),
+          recordingDraftStore: _MemoryDraftStore(),
+          gps: GpsRecorder(geolocator: geolocator),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _clearSnackBars(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record'));
+    await tester.pumpAndSettle();
+    const fix = LatLng(46.86, -121.76);
+    geolocator.updates.add(
+      Position(
+        longitude: fix.longitude,
+        latitude: fix.latitude,
+        timestamp: DateTime.utc(2026, 5, 8),
+        accuracy: 1,
+        altitude: 1050,
+        altitudeAccuracy: 1,
+        heading: 0,
+        headingAccuracy: 1,
+        speed: 0,
+        speedAccuracy: 1,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Coordinates'), findsOneWidget);
+    final center = find.byTooltip('Center on GPS').hitTestable();
+    expect(center, findsOneWidget);
+    await tester.tap(center);
+    await tester.pump();
+    final map = tester.widget<TrailMap>(find.byType(TrailMap));
+    expect(map.controller.camera.center, fix);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('unchanged paused recordings are not repeatedly checkpointed', (
     tester,
   ) async {

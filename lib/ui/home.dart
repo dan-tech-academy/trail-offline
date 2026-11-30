@@ -624,6 +624,12 @@ class _TrailHomeState extends State<TrailHome> {
     final trail = _recording
         ? _gps.snapshot('Current recording')
         : _trail ?? _pendingRecording ?? _recoveredRecording?.trail;
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final panel = Padding(
+      padding: const EdgeInsets.fromLTRB(13, 9, 13, 1),
+      child: _mapPanel(trail),
+    );
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -670,9 +676,11 @@ class _TrailHomeState extends State<TrailHome> {
               child: IndexedStack(
                 index: _page,
                 children: [
-                  Column(
+                  Flex(
+                    direction: landscape ? Axis.horizontal : Axis.vertical,
                     children: [
                       Expanded(
+                        flex: 2,
                         child: Stack(
                           key: _mapKey,
                           children: [
@@ -754,10 +762,13 @@ class _TrailHomeState extends State<TrailHome> {
                           ],
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(13, 9, 13, 1),
-                        child: _mapPanel(trail),
-                      ),
+                      if (landscape)
+                        Flexible(
+                          flex: 3,
+                          child: SingleChildScrollView(child: panel),
+                        )
+                      else
+                        panel,
                     ],
                   ),
                   _libraryPage(),

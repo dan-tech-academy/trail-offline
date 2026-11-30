@@ -79,6 +79,6 @@ Online layer requests use the tile provider's standard browse cache; the downloa
 ## Limits and privacy
 
 - A planned route is a straight-line join of tapped points, not trail routing. Elevations are sampled at those points and may be missing. GPS course reports direction of travel, not a stationary compass bearing.
-- Android recording uses a foreground location service while the app process is alive. Explicit force-stop or process death ends the session; unsaved points are not recovered. iOS permission and background behavior need verification on an Apple device.
+- Android recording uses a foreground location service while the app process is alive. Force-stop or process death ends GPS tracking, but reopening the app offers to resume or save the last checkpoint. Fixes after that checkpoint are lost (normally up to two seconds of fixes). iOS permission and background behavior need verification on an Apple device.
 - Trails, photo attachments, elevation cache and map downloads live in the app's local storage. GPX export includes coordinates, names, elevation and times, not photo files. Online tiles and elevation lookups contact their mapped providers; nearest elevation requests contain the requested points.
 - App maps and GPS can be incomplete or wrong. Carry an independent map and navigation backup; test downloads before relying on them.

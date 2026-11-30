@@ -683,7 +683,22 @@ class _TrailHomeState extends State<TrailHome> {
         : '${fix.latitude.toStringAsFixed(4)}°, ${fix.longitude.toStringAsFixed(4)}°  •  ${fix.altitude.round()} m'
               '${fix.heading.isFinite && fix.heading >= 0 ? '  •  ${fix.heading.round()}°' : ''}';
     final Widget body;
-    if (_selecting) {
+    if (_pendingRecording != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _pendingRecording!.name,
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
+          const Text('This recording has not been saved yet.'),
+          FilledButton(
+            onPressed: _savingRecording ? null : _saveRecording,
+            child: const Text('Retry save'),
+          ),
+        ],
+      );
+    } else if (_selecting) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -795,7 +810,7 @@ class _TrailHomeState extends State<TrailHome> {
               ),
               const Spacer(),
               FilledButton.icon(
-                onPressed: _stop,
+                onPressed: _finishing ? null : _stop,
                 icon: const Icon(CupertinoIcons.stop_fill, size: 15),
                 label: const Text('Finish'),
               ),

@@ -34,6 +34,7 @@ class _TrailHomeState extends State<TrailHome> {
   final _map = MapController();
   final _mapKey = GlobalKey();
   final _plan = <LatLng>[];
+  final _trailSubtitles = Expando<String>();
   late final Future<bool> _libraryLoaded;
   List<Trail> _trails = [];
   List<OfflineRegion> _regions = [];
@@ -914,7 +915,8 @@ class _TrailHomeState extends State<TrailHome> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km  ·  ${trail.points.length} points',
+                    _trailSubtitles[trail] ??=
+                        '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km  ·  ${trail.points.length} points',
                   ),
                   trailing: const Icon(
                     CupertinoIcons.chevron_forward,

@@ -9,6 +9,7 @@ import '../core/tile_math.dart';
 import '../core/trail.dart';
 import '../data/maps.dart';
 import '../data/pro.dart';
+import '../data/trails.dart';
 
 String durationLabel(Duration value) {
   final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -471,13 +472,21 @@ class TrailDetails extends StatelessWidget {
                 ? const Icon(CupertinoIcons.flag)
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(9),
-                    child: Image.file(
-                      File(waypoint.photoPath!),
-                      height: 42,
-                      width: 42,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(CupertinoIcons.flag),
+                    child: FutureBuilder<File>(
+                      future: TrailLibrary.resolvePhoto(waypoint.photoPath!),
+                      builder: (context, snapshot) {
+                        final file = snapshot.data;
+                        if (file == null)
+                          return const Icon(CupertinoIcons.flag);
+                        return Image.file(
+                          file,
+                          height: 42,
+                          width: 42,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(CupertinoIcons.flag),
+                        );
+                      },
                     ),
                   ),
             title: Text(waypoint.name ?? 'Waypoint'),

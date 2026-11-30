@@ -33,7 +33,15 @@ class TrailLibrary {
         .create(recursive: true);
     final name =
         '${DateTime.now().microsecondsSinceEpoch}-${File(path).uri.pathSegments.last}';
-    return (await File(path).copy('${directory.path}/$name')).path;
+    await File(path).copy('${directory.path}/$name');
+    return 'waypoints/$name';
+  }
+
+  static Future<File> resolvePhoto(String path) async {
+    final file = File(path);
+    if (file.isAbsolute) return file;
+    final docs = await getApplicationDocumentsDirectory();
+    return File('${docs.path}/$path');
   }
 }
 

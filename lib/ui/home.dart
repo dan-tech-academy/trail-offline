@@ -408,7 +408,7 @@ class _TrailHomeState extends State<TrailHome> {
         bounds: bounds,
         name: name,
         zoom: zoom,
-        pro: _pro.enabled,
+        pro: _pro,
         freeUsed: _regions.isNotEmpty,
         upgrade: () => _paywall(),
       ),

@@ -88,7 +88,7 @@ class DownloadSheet extends StatefulWidget {
   final TileBounds bounds;
   final String name;
   final int zoom;
-  final bool pro;
+  final ProAccess pro;
   final bool freeUsed;
   final VoidCallback upgrade;
 
@@ -127,7 +127,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
         bounds: widget.bounds,
         minZoom: _zoom.start.round(),
         maxZoom: _zoom.end.round(),
-        pro: widget.pro,
+        pro: widget.pro.enabled,
         onProgress: (done, _) {
           if (mounted) setState(() => _done = done);
         },
@@ -147,11 +147,16 @@ class _DownloadSheetState extends State<DownloadSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.pro,
+    builder: (context, _) => _buildSheet(context),
+  );
+
+  Widget _buildSheet(BuildContext context) {
     final bounds = widget.bounds;
     final tiles = bounds.count(_zoom.start.round(), _zoom.end.round());
     final upgrade =
-        !widget.pro && (widget.freeUsed || tiles > TileStore.freeTiles);
+        !widget.pro.enabled && (widget.freeUsed || tiles > TileStore.freeTiles);
     final tooLarge = tiles > TileStore.maxTiles;
     return PopScope(
       canPop: _done == null,
@@ -217,7 +222,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
           const SizedBox(height: 15),
           if (upgrade && !tooLarge)
             FilledButton(
-              onPressed: widget.upgrade,
+              onPressed: _done == null ? widget.upgrade : null,
               child: const Text('See Trail Pro'),
             )
           else

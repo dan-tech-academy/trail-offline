@@ -19,7 +19,9 @@ import 'map_view.dart';
 import 'sheets.dart';
 
 class TrailHome extends StatefulWidget {
-  const TrailHome({super.key});
+  const TrailHome({super.key, this.tileStore});
+
+  final TileStore? tileStore;
 
   @override
   State<TrailHome> createState() => _TrailHomeState();
@@ -27,7 +29,7 @@ class TrailHome extends StatefulWidget {
 
 class _TrailHomeState extends State<TrailHome> {
   final _gps = GpsRecorder();
-  final _tiles = TileStore();
+  late final _tiles = widget.tileStore ?? TileStore();
   final _library = TrailLibrary();
   final _elevations = Elevations();
   final _pro = ProAccess();
@@ -428,16 +430,18 @@ class _TrailHomeState extends State<TrailHome> {
     final regions = await _tiles.regions();
     if (!mounted) return;
     setState(() => _regions = regions);
-    _openRegion(result);
+    _openRegion(result, keepPlan: true);
     _message('${result.name} saved for offline use.');
   }
 
-  void _openRegion(OfflineRegion region) {
+  void _openRegion(OfflineRegion region, {bool keepPlan = false}) {
     setState(() {
       _page = 0;
       _selecting = false;
-      _planning = false;
-      _plan.clear();
+      if (!keepPlan) {
+        _planning = false;
+        _plan.clear();
+      }
       _cacheOnly = true;
       _style = MapStyle.usgs;
       _activeRegion = region;

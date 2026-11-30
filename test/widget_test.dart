@@ -1,10 +1,47 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:trail_offline/core/tile_math.dart';
 import 'package:trail_offline/data/maps.dart';
 import 'package:trail_offline/main.dart';
+import 'package:trail_offline/ui/home.dart';
 import 'package:trail_offline/ui/map_view.dart';
+
+class _TestTileStore extends TileStore {
+  final _regions = <OfflineRegion>[];
+
+  @override
+  Future<List<OfflineRegion>> regions() async => List.of(_regions);
+
+  @override
+  Future<Uint8List?> read(TileId tile) async => null;
+
+  @override
+  Future<void> download({
+    required String name,
+    required TileBounds bounds,
+    required int minZoom,
+    required int maxZoom,
+    required bool pro,
+    required void Function(int done, int total) onProgress,
+  }) async {
+    _regions.add(
+      OfflineRegion(
+        id: 1,
+        name: name,
+        bounds: bounds,
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+        tiles: 1,
+        bytes: 100,
+      ),
+    );
+    onProgress(1, 1);
+  }
+}
 
 class _TestGeolocator extends GeolocatorPlatform {
   @override
@@ -69,7 +106,7 @@ void main() {
         home: TrailMap(
           controller: controller,
           style: MapStyle.usgs,
-          store: TileStore(),
+          store: _TestTileStore(),
           revision: 0,
           cacheOnly: true,
           offlineMaxZoom: 16,
@@ -124,5 +161,35 @@ void main() {
 
     expect(find.textContaining('1 points'), findsOneWidget);
     expect(find.text('TOPOGRAPHIC'), findsOneWidget);
+  });
+
+  testWidgets('opening a newly downloaded area preserves the route draft', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: TrailHome(tileStore: _TestTileStore())),
+    );
+    await tester.pumpAndSettle();
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan'));
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('1 points'), findsOneWidget);
+
+    await tester.tap(find.text('Offline'));
+    await tester.pump();
+    await tester.tap(find.text('Select area'));
+    await tester.pump();
+    await tester.tap(find.text('Choose zoom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download map'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OFFLINE MAP'), findsOneWidget);
+    expect(find.textContaining('1 points'), findsOneWidget);
   });
 }

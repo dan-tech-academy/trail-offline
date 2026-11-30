@@ -317,6 +317,10 @@ class ProSheet extends StatelessWidget {
               : null,
           child: const Text('Restore purchases'),
         ),
+        TextButton(
+          onPressed: () => showLicensePage(context: context),
+          child: const Text('Licenses'),
+        ),
       ],
     ),
   );

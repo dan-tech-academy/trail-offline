@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trail_offline/main.dart' as app;
 
@@ -24,9 +24,13 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('startup registers the bundled Be Vietnam Pro license', (
+  testWidgets('paywall opens licenses including bundled Be Vietnam Pro', (
     tester,
   ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
     await app.main();
     final license = await tester.runAsync(
       () => LicenseRegistry.licenses.firstWhere(
@@ -37,6 +41,13 @@ void main() {
       license?.paragraphs.map((paragraph) => paragraph.text).join('\n'),
       contains('SIL OPEN FONT LICENSE Version 1.1'),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Licenses'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LicensePage), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

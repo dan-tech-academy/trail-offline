@@ -10,4 +10,5 @@ These are framebuffer captures from a debug APK on an Android 36 (AOSP) emulator
 - [GPX profile](gpx-profile.png): reopened the previously imported [Korita–Žbevnica test track](https://github.com/tkrajina/gpxpy/blob/120b03988024816a789458383eb9e2fea3b4b3b1/test_files/korita-zbevnica.gpx), with 871 track points, two waypoints, 14.91 km, and an elevation profile.
 - [GPX on the map](gpx-map.png): selected **Show on map** to see the imported segments and waypoint pins.
 - [Route planner](plan.png), [area selection](select-area.png), [download](download.png), [map layers](layers.png), [Trail Pro](pro.png), and the [delete confirmation](delete-area.png).
+- [Licenses](licenses.png) and the [Be Vietnam Pro license](font-license.png), available from **Pro**.
 - [Explore in dark mode](explore-dark.png).

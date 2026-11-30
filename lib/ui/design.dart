@@ -50,7 +50,7 @@ class TrailDesign {
         ),
       ),
       scaffoldBackgroundColor: dark ? const Color(0xFF121212) : canvas,
-      dividerColor: Colors.transparent,
+      dividerTheme: const DividerThemeData(color: Colors.transparent),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,

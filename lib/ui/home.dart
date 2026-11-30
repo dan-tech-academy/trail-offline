@@ -43,6 +43,7 @@ class _TrailHomeState extends State<TrailHome> {
   Timer? _clock;
   String? _areaName;
   int? _areaZoom;
+  int? _areaMinZoom;
   int _page = 0;
   int _revision = 0;
   bool _ready = false;
@@ -431,6 +432,7 @@ class _TrailHomeState extends State<TrailHome> {
       _style = MapStyle.usgs;
       _areaName = region.name;
       _areaZoom = region.maxZoom;
+      _areaMinZoom = region.minZoom;
       _revision++;
     });
     if (_ready) {
@@ -569,6 +571,7 @@ class _TrailHomeState extends State<TrailHome> {
                               revision: _revision,
                               cacheOnly: _cacheOnly,
                               offlineMaxZoom: _areaZoom,
+                              offlineMinZoom: _areaMinZoom,
                               onReady: () => _ready = true,
                               onTap: _tapMap,
                               position: _gps.position,

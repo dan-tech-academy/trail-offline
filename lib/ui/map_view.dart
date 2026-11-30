@@ -21,6 +21,7 @@ class TrailMap extends StatelessWidget {
     required this.revision,
     required this.cacheOnly,
     required this.offlineMaxZoom,
+    required this.offlineMinZoom,
     required this.onReady,
     required this.onTap,
     required this.position,
@@ -36,6 +37,7 @@ class TrailMap extends StatelessWidget {
   final int revision;
   final bool cacheOnly;
   final int? offlineMaxZoom;
+  final int? offlineMinZoom;
   final void Function() onReady;
   final void Function(LatLng) onTap;
   final Position? position;
@@ -71,6 +73,7 @@ class TrailMap extends StatelessWidget {
             TileLayer(
               key: ValueKey((style, cacheOnly, revision)),
               urlTemplate: cacheOnly ? null : style.template,
+              minNativeZoom: cacheOnly ? offlineMinZoom! : 0,
               maxNativeZoom: cacheOnly
                   ? offlineMaxZoom!
                   : style == MapStyle.topo

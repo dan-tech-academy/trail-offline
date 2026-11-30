@@ -117,6 +117,10 @@ class Elevations {
 enum RecordingState { idle, recording, paused }
 
 class GpsRecorder extends ChangeNotifier {
+  GpsRecorder({GeolocatorPlatform? geolocator})
+    : _geolocator = geolocator ?? GeolocatorPlatform.instance;
+
+  final GeolocatorPlatform _geolocator;
   Position? position;
   RecordingState state = RecordingState.idle;
   String? error;
@@ -132,12 +136,12 @@ class GpsRecorder extends ChangeNotifier {
   int get contentRevision => _contentRevision;
 
   Future<void> follow({bool requestPermission = true}) async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
+    if (!await _geolocator.isLocationServiceEnabled()) {
       throw StateError('Enable location services to get a GPS fix.');
     }
-    var permission = await Geolocator.checkPermission();
+    var permission = await _geolocator.checkPermission();
     if (permission == LocationPermission.denied && requestPermission) {
-      permission = await Geolocator.requestPermission();
+      permission = await _geolocator.requestPermission();
     }
     if (permission != LocationPermission.always &&
         permission != LocationPermission.whileInUse) {
@@ -172,25 +176,27 @@ class GpsRecorder extends ChangeNotifier {
             allowBackgroundLocationUpdates: recording,
             showBackgroundLocationIndicator: recording,
           );
-    _stream = Geolocator.getPositionStream(locationSettings: settings).listen(
-      (sample) {
-        position = sample;
-        error = null;
-        if (state == RecordingState.recording) {
-          final point = _currentPoint()!;
-          final segment = _segments.last;
-          if (segment.isEmpty || segment.last.position != point.position) {
-            segment.add(point);
-            _contentRevision++;
-          }
-        }
-        notifyListeners();
-      },
-      onError: (Object reason) {
-        error = reason.toString();
-        notifyListeners();
-      },
-    );
+    _stream = _geolocator
+        .getPositionStream(locationSettings: settings)
+        .listen(
+          (sample) {
+            position = sample;
+            error = null;
+            if (state == RecordingState.recording) {
+              final point = _currentPoint()!;
+              final segment = _segments.last;
+              if (segment.isEmpty || segment.last.position != point.position) {
+                segment.add(point);
+                _contentRevision++;
+              }
+            }
+            notifyListeners();
+          },
+          onError: (Object reason) {
+            error = reason.toString();
+            notifyListeners();
+          },
+        );
   }
 
   TrailPoint? _currentPoint({String? name, String? photoPath}) {

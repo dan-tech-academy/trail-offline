@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:trail_offline/core/tile_math.dart';
 import 'package:trail_offline/core/trail.dart';
@@ -63,9 +65,29 @@ class _MemoryDraftStore extends RecordingDraftStore {
   Future<void> clear() async => draft = null;
 }
 
-class _TestRecorder extends GpsRecorder {
+class _TestGeolocator extends GeolocatorPlatform {
+  final _streams = <StreamController<Position>>[];
+
+  StreamController<Position> get updates => _streams.last;
+
+  Future<void> close() async {
+    for (final stream in _streams) {
+      await stream.close();
+    }
+  }
+
   @override
-  Future<void> follow({bool requestPermission = true}) async {}
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    _streams.add(StreamController<Position>(sync: true, onCancel: () async {}));
+    return updates.stream;
+  }
 }
 
 class _TestLibrary extends TrailLibrary {
@@ -96,12 +118,14 @@ void main() {
   ) async {
     final drafts = _MemoryDraftStore()
       ..draft = const RecordingDraft(recoveredTrail, RecordingState.paused);
+    final geolocator = _TestGeolocator();
+    addTearDown(geolocator.close);
     await tester.pumpWidget(
       MaterialApp(
         home: TrailHome(
           tileStore: _TestTileStore(),
           recordingDraftStore: drafts,
-          gps: _TestRecorder(),
+          gps: GpsRecorder(geolocator: geolocator),
         ),
       ),
     );
@@ -111,6 +135,31 @@ void main() {
     await tester.tap(find.text('Resume recording'));
     await tester.pumpAndSettle();
     expect(drafts.draft?.state, RecordingState.recording);
+
+    const nextFix = LatLng(46.851, -121.748);
+    geolocator.updates.add(
+      Position(
+        longitude: nextFix.longitude,
+        latitude: nextFix.latitude,
+        timestamp: DateTime.utc(2026, 5, 8),
+        accuracy: 1,
+        altitude: 1050,
+        altitudeAccuracy: 1,
+        heading: 0,
+        headingAccuracy: 1,
+        speed: 0,
+        speedAccuracy: 1,
+      ),
+    );
+    await tester.pump();
+    final displayed = tester.widget<TrailMap>(find.byType(TrailMap)).trail!;
+    expect(displayed.segments.last.single.position, nextFix);
+    await tester.pump(const Duration(seconds: 2));
+    expect(drafts.draft?.trail.segments.map((s) => s.single.position), [
+      recoveredTrail.points.single.position,
+      nextFix,
+    ]);
+
     await tester.tap(find.text('Pause'));
     await tester.pumpAndSettle();
     expect(drafts.draft?.state, RecordingState.paused);

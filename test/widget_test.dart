@@ -13,6 +13,7 @@ import 'package:trail_offline/data/recording_draft.dart';
 import 'package:trail_offline/data/trails.dart';
 import 'package:trail_offline/main.dart';
 import 'package:trail_offline/ui/home.dart';
+import 'package:trail_offline/ui/design.dart';
 import 'package:trail_offline/ui/map_view.dart';
 
 class _TestTileStore extends TileStore {
@@ -106,6 +107,19 @@ void _clearSnackBars(WidgetTester tester) {
 }
 
 void main() {
+  test('light and dark themes use one font with no field or sheet lines', () {
+    for (final brightness in Brightness.values) {
+      final theme = TrailDesign.theme(brightness);
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Be Vietnam Pro');
+      expect(theme.textTheme.titleLarge?.fontFamily, 'Be Vietnam Pro');
+      final ios = theme.cupertinoOverrideTheme?.textTheme;
+      expect(ios?.textStyle.fontFamily, 'Be Vietnam Pro');
+      expect(ios?.actionTextStyle.fontFamily, 'Be Vietnam Pro');
+      expect(theme.inputDecorationTheme.border, InputBorder.none);
+      expect(theme.bottomSheetTheme.showDragHandle, isFalse);
+      expect(theme.navigationBarTheme.elevation, 0);
+    }
+  });
   const recoveredTrail = Trail(
     name: 'Weekend hike',
     segments: [
@@ -258,13 +272,10 @@ void main() {
       _clearSnackBars(tester);
       await tester.pumpAndSettle();
       expect(find.text('Resume recording'), findsOneWidget);
-      expect(find.text('This recording was paused.'), findsOneWidget);
+      expect(find.text('Previously paused'), findsOneWidget);
       await tester.tap(find.text('Save recovered track'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('This recording has not been saved yet.'),
-        findsOneWidget,
-      );
+      expect(find.text('Not saved'), findsOneWidget);
       expect(find.text('Export GPX'), findsOneWidget);
       expect(find.text('Record'), findsNothing);
       expect(drafts.draft?.state, RecordingState.idle);
@@ -277,10 +288,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Retry save'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('This recording has not been saved yet.'),
-        findsOneWidget,
-      );
+      expect(find.text('Not saved'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -318,7 +326,7 @@ void main() {
 
   testWidgets('offline tab opens the map area selector', (tester) async {
     await tester.pumpWidget(const TrailApp());
-    expect(find.text('Explore the terrain'), findsOneWidget);
+    expect(find.text('Terrain map'), findsOneWidget);
     await tester.tap(find.text('Offline'));
     await tester.pump();
     expect(find.text('Offline maps'), findsOneWidget);
@@ -335,7 +343,8 @@ void main() {
     await tester.pump();
     await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('1 points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, 'Points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, '1'), findsOneWidget);
 
     tester
         .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
@@ -348,7 +357,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pump();
 
-    expect(find.textContaining('1 points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, 'Points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, '1'), findsOneWidget);
     expect(find.text('TOPOGRAPHIC'), findsOneWidget);
   });
 
@@ -372,7 +382,8 @@ void main() {
     await tester.pump();
     await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('1 points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, 'Points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, '1'), findsOneWidget);
 
     await tester.tap(find.text('Offline'));
     await tester.pump();
@@ -384,6 +395,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('OFFLINE MAP'), findsOneWidget);
-    expect(find.textContaining('1 points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, 'Points'), findsOneWidget);
+    expect(find.widgetWithText(Metrics, '1'), findsOneWidget);
   });
 }

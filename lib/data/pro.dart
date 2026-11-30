@@ -35,16 +35,16 @@ class ProAccess extends ChangeNotifier {
     _subscription ??= store.purchaseStream.listen(
       _handle,
       onError: (Object e) {
-        _message('The store could not confirm your purchase.');
+        _message('Purchase unconfirmed.');
       },
     );
     if (!await store.isAvailable()) {
-      _message('The store is not available on this device.');
+      _message('Store unavailable.');
       return;
     }
     final result = await store.queryProductDetails({productId});
     product = result.productDetails.firstOrNull;
-    _message(product == null ? 'The yearly product was not found.' : null);
+    _message(product == null ? 'Subscription unavailable.' : null);
     if (product != null) await restore();
   }
 
@@ -56,7 +56,7 @@ class ProAccess extends ChangeNotifier {
         case PurchaseStatus.canceled:
           _message('Purchase canceled.');
         case PurchaseStatus.error:
-          _message('The store could not complete the purchase.');
+          _message('Purchase failed.');
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
           await _verify(purchase);
@@ -86,7 +86,7 @@ class ProAccess extends ChangeNotifier {
           expiration == null ||
           !expiration.isAfter(DateTime.now())) {
         _expiration = null;
-        _message('No active yearly subscription was verified.');
+        _message('No active subscription.');
         return;
       }
       _expiration = expiration;
@@ -95,7 +95,7 @@ class ProAccess extends ChangeNotifier {
         await InAppPurchase.instance.completePurchase(purchase);
       }
     } catch (_) {
-      _message('The receipt could not be verified. Try restoring purchases.');
+      _message('Verification failed. Try Restore.');
     }
   }
 

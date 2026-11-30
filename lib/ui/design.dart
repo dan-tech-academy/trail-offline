@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoTextThemeData, CupertinoThemeData;
 import 'package:flutter/material.dart';
 
 class TrailDesign {
@@ -10,6 +12,7 @@ class TrailDesign {
   static const muted = Color(0xFF5A665F);
   static const live = Color(0xFFC6383F);
   static const gps = Color(0xFF007AFF);
+  static const fontFamily = 'Be Vietnam Pro';
 
   static ThemeData theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -23,17 +26,42 @@ class TrailDesign {
           secondaryContainer: dark ? const Color(0xFF2C4437) : mint,
           onSecondaryContainer: dark ? mint : pine,
         );
+    final iosText = CupertinoThemeData(
+      brightness: brightness,
+      primaryColor: colors.primary,
+    ).textTheme;
+    TextStyle appFont(TextStyle style) =>
+        style.copyWith(fontFamily: fontFamily);
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: colors,
+      cupertinoOverrideTheme: CupertinoThemeData(
+        textTheme: CupertinoTextThemeData(
+          textStyle: appFont(iosText.textStyle),
+          actionTextStyle: appFont(iosText.actionTextStyle),
+          actionSmallTextStyle: appFont(iosText.actionSmallTextStyle),
+          tabLabelTextStyle: appFont(iosText.tabLabelTextStyle),
+          navTitleTextStyle: appFont(iosText.navTitleTextStyle),
+          navLargeTitleTextStyle: appFont(iosText.navLargeTitleTextStyle),
+          navActionTextStyle: appFont(iosText.navActionTextStyle),
+          pickerTextStyle: appFont(iosText.pickerTextStyle),
+          dateTimePickerTextStyle: appFont(iosText.dateTimePickerTextStyle),
+        ),
+      ),
       scaffoldBackgroundColor: dark ? const Color(0xFF121212) : canvas,
       dividerColor: Colors.transparent,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
+        elevation: 0,
         scrolledUnderElevation: 0,
       ),
+      navigationBarTheme: const NavigationBarThemeData(elevation: 0),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
+        elevation: 0,
+        modalElevation: 0,
+        showDragHandle: false,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -41,10 +69,7 @@ class TrailDesign {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: dark ? const Color(0xFF2C2C2E) : canvas,
-        border: OutlineInputBorder(
-          borderSide: BorderSide.none,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        border: InputBorder.none,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -56,6 +81,29 @@ class TrailDesign {
       ),
     );
   }
+}
+
+class Metrics extends StatelessWidget {
+  const Metrics(this.items, {super.key});
+
+  final List<(String, String)> items;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 16,
+    runSpacing: 5,
+    children: [
+      for (final (label, value) in items)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ],
+        ),
+    ],
+  );
 }
 
 class Panel extends StatelessWidget {

@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -10,6 +9,7 @@ import '../core/trail.dart';
 import '../data/maps.dart';
 import '../data/pro.dart';
 import '../data/trails.dart';
+import 'design.dart' show Metrics;
 
 String durationLabel(Duration value) {
   final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -31,7 +31,7 @@ class _Sheet extends StatelessWidget {
     child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         21,
-        6,
+        20,
         21,
         18 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -45,31 +45,19 @@ class _Sheet extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.title, this.caption);
+  const _Heading(this.title);
   final String title;
-  final String caption;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 29,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.9,
-          ),
-        ),
-        Text(
-          caption,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
+    child: Text(
+      title,
+      style: const TextStyle(
+        fontSize: 29,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.9,
+      ),
     ),
   );
 }
@@ -115,7 +103,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
   Future<void> _download() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a name for this area.');
+      setState(() => _error = 'Enter an area name.');
       return;
     }
     setState(() {
@@ -141,7 +129,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
           _done = null;
           _error = e is StateError
               ? e.message
-              : 'Download failed. Check your connection and try again.';
+              : 'Download failed. Check your connection.';
         });
       }
     }
@@ -163,10 +151,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
       canPop: _done == null,
       child: _Sheet(
         children: [
-          const _Heading(
-            'Save offline area',
-            'USGS Topo • contours, relief and trails',
-          ),
+          const _Heading('Download USGS Topo'),
           TextField(
             controller: _name,
             enabled: _done == null,
@@ -194,16 +179,13 @@ class _DownloadSheetState extends State<DownloadSheet> {
                 ? null
                 : (value) => setState(() => _zoom = value),
           ),
-          Text(
-            '$tiles tiles  ·  approx. ${megabytes(tiles * TileStore.estimatedTileBytes)} MB',
-          ),
-          Text(
-            'SW ${bounds.south.toStringAsFixed(3)}, ${bounds.west.toStringAsFixed(3)}  •  NE ${bounds.north.toStringAsFixed(3)}, ${bounds.east.toStringAsFixed(3)}',
-            style: TextStyle(
-              fontSize: 10,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Metrics([
+            ('Tiles', '$tiles'),
+            (
+              'Estimated size',
+              '${megabytes(tiles * TileStore.estimatedTileBytes)} MB',
             ),
-          ),
+          ]),
           if (_done case final done?) ...[
             const SizedBox(height: 12),
             LinearProgressIndicator(value: done / tiles),
@@ -215,11 +197,9 @@ class _DownloadSheetState extends State<DownloadSheet> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (tooLarge)
-            const Text(
-              'This is too many tiles. Choose a smaller area or lower maximum zoom.',
-            )
+            const Text('Choose a smaller area or lower zoom.')
           else if (upgrade)
-            const Text('Free includes one area of up to 120 tiles.'),
+            const Text('Free: 1 area, 120 tiles max.'),
           const SizedBox(height: 15),
           if (upgrade && !tooLarge)
             FilledButton(
@@ -229,7 +209,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
           else
             FilledButton.icon(
               onPressed: tooLarge || _done != null ? null : _download,
-              icon: const Icon(CupertinoIcons.arrow_down_circle),
+              icon: const Icon(Icons.download_rounded),
               label: const Text('Download map'),
             ),
           TextButton(
@@ -250,25 +230,25 @@ class LayerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Sheet(
     children: [
-      const _Heading('Map layers', 'Pick the detail you want to see.'),
+      const _Heading('Map layers'),
       for (final style in MapStyle.values)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(switch (style) {
             MapStyle.topo => Icons.terrain,
-            MapStyle.usgs => CupertinoIcons.arrow_down_circle,
-            MapStyle.streets => CupertinoIcons.map,
-            MapStyle.hillshade => CupertinoIcons.sun_haze,
-            MapStyle.satellite => CupertinoIcons.globe,
+            MapStyle.usgs => Icons.download_rounded,
+            MapStyle.streets => Icons.map_rounded,
+            MapStyle.hillshade => Icons.landscape_rounded,
+            MapStyle.satellite => Icons.public_rounded,
           }),
           title: Text(
             style.label,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           trailing: style.premium && !pro
-              ? const Icon(CupertinoIcons.lock, size: 19)
+              ? const Icon(Icons.lock_rounded, size: 19)
               : style == selected
-              ? const Icon(CupertinoIcons.check_mark)
+              ? const Icon(Icons.check_rounded)
               : null,
           onTap: () => Navigator.pop(context, style),
         ),
@@ -285,23 +265,21 @@ class ProSheet extends StatelessWidget {
     listenable: pro,
     builder: (context, _) => _Sheet(
       children: [
-        const _Heading(
-          'Trail Pro',
-          'A yearly subscription for more time off the grid.',
+        const _Heading('Trail Pro'),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.download_rounded),
+          title: Text('More offline maps'),
         ),
         const ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: Icon(CupertinoIcons.arrow_down_circle),
-          title: Text('More offline areas and larger downloads'),
-        ),
-        const ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(CupertinoIcons.square_stack),
-          title: Text('Satellite and hillshade map layers'),
+          leading: Icon(Icons.layers_rounded),
+          title: Text('Satellite and hillshade'),
         ),
         if (pro.notice != null) Text(pro.notice!),
-        if (!pro.configured)
-          const Text('Purchases are not available in this build.'),
+        if (!pro.configured) const Text('Purchases unavailable'),
+        if (pro.product case final product? when !pro.enabled)
+          Text('${product.price} per year'),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: pro.product == null || pro.enabled
@@ -319,11 +297,7 @@ class ProSheet extends StatelessWidget {
                     }
                   }
                 },
-          child: Text(
-            pro.enabled
-                ? 'Pro is active'
-                : 'Subscribe yearly${pro.product == null ? '' : ' · ${pro.product!.price}'}',
-          ),
+          child: Text(pro.enabled ? 'Pro active' : 'Subscribe yearly'),
         ),
         TextButton(
           onPressed: pro.configured
@@ -388,11 +362,7 @@ class _WaypointSheetState extends State<WaypointSheet> {
   @override
   Widget build(BuildContext context) => _Sheet(
     children: [
-      const SizedBox(height: 16),
-      const _Heading(
-        'Add waypoint',
-        'Pin a spot at your current GPS location.',
-      ),
+      const _Heading('Add waypoint'),
       TextField(
         controller: _name,
         maxLength: 60,
@@ -400,7 +370,7 @@ class _WaypointSheetState extends State<WaypointSheet> {
       ),
       TextButton.icon(
         onPressed: _picking ? null : _choosePhoto,
-        icon: const Icon(CupertinoIcons.photo),
+        icon: const Icon(Icons.photo_rounded),
         label: Text(_image == null ? 'Attach photo' : 'Change photo'),
       ),
       FilledButton(
@@ -432,10 +402,7 @@ class TrailDetails extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return _Sheet(
       children: [
-        _Heading(
-          trail.name,
-          '${trail.points.length} points  ·  ${trail.waypoints.length} waypoints',
-        ),
+        _Heading(trail.name),
         Wrap(
           spacing: 10,
           runSpacing: 8,
@@ -446,10 +413,15 @@ class TrailDetails extends StatelessWidget {
               '${(stats.distance / 1000).toStringAsFixed(2)} km',
             ),
             _stat(context, 'Time', durationLabel(stats.duration)),
-            _stat(context, 'Ascent', '↑ ${stats.ascent.round()} m'),
-            _stat(context, 'Descent', '↓ ${stats.descent.round()} m'),
+            _stat(context, 'Ascent', '${stats.ascent.round()} m'),
+            _stat(context, 'Descent', '${stats.descent.round()} m'),
           ],
         ),
+        const SizedBox(height: 8),
+        Metrics([
+          ('Points', '${trail.points.length}'),
+          ('Waypoints', '${trail.waypoints.length}'),
+        ]),
         const SizedBox(height: 16),
         const Text(
           'Elevation profile',
@@ -463,13 +435,13 @@ class TrailDetails extends StatelessWidget {
         else
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Not enough elevation data.'),
+            child: Text('No elevation profile'),
           ),
         for (final waypoint in trail.waypoints)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: waypoint.photoPath == null
-                ? const Icon(CupertinoIcons.flag)
+                ? const Icon(Icons.flag_rounded)
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(9),
                     child: FutureBuilder<File>(
@@ -477,7 +449,7 @@ class TrailDetails extends StatelessWidget {
                       builder: (context, snapshot) {
                         final file = snapshot.data;
                         if (file == null) {
-                          return const Icon(CupertinoIcons.flag);
+                          return const Icon(Icons.flag_rounded);
                         }
                         return Image.file(
                           file,
@@ -485,7 +457,7 @@ class TrailDetails extends StatelessWidget {
                           width: 42,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) =>
-                              const Icon(CupertinoIcons.flag),
+                              const Icon(Icons.flag_rounded),
                         );
                       },
                     ),
@@ -496,17 +468,17 @@ class TrailDetails extends StatelessWidget {
         if (canShow)
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, TrailAction.map),
-            icon: const Icon(CupertinoIcons.map),
+            icon: const Icon(Icons.map_rounded),
             label: const Text('Show on map'),
           ),
         TextButton.icon(
           onPressed: () => Navigator.pop(context, TrailAction.download),
-          icon: const Icon(CupertinoIcons.arrow_down_circle),
-          label: const Text('Download region around this route'),
+          icon: const Icon(Icons.download_rounded),
+          label: const Text('Download area'),
         ),
         TextButton.icon(
           onPressed: () => Navigator.pop(context, TrailAction.share),
-          icon: const Icon(CupertinoIcons.share),
+          icon: const Icon(Icons.share_rounded),
           label: const Text('Export GPX'),
         ),
       ],

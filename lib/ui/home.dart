@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -47,7 +46,7 @@ class _TrailHomeState extends State<TrailHome> {
   final _map = MapController();
   final _mapKey = GlobalKey();
   final _plan = <LatLng>[];
-  final _trailSubtitles = Expando<String>();
+  final _trailMetrics = Expando<List<(String, String)>>();
   late final Future<bool> _libraryLoaded;
   late final Future<void> _draftLoaded;
   List<Trail> _trails = [];
@@ -101,15 +100,13 @@ class _TrailHomeState extends State<TrailHome> {
       if (mounted) setState(() => _recoveredRecording = draft);
     } catch (_) {
       _draftWarningShown = true;
-      _message(
-        'Could not restore the previous recording. Recovery may be unavailable.',
-      );
+      _message('Recording recovery failed.');
     }
   }
 
   String _newRecordingName() {
     final date = DateTime.now();
-    return 'Trail · ${date.month}/${date.day}';
+    return 'Trail ${date.month}/${date.day}';
   }
 
   Future<bool> _writeDraft(RecordingDraft draft) async {
@@ -119,9 +116,7 @@ class _TrailHomeState extends State<TrailHome> {
     } catch (_) {
       if (!_draftWarningShown) {
         _draftWarningShown = true;
-        _message(
-          'Could not back up this recording. Finish and save before closing the app.',
-        );
+        _message('Backup failed. Save before closing.');
       }
       return false;
     }
@@ -151,7 +146,7 @@ class _TrailHomeState extends State<TrailHome> {
       if (mounted) setState(() => _trails = trails);
       return true;
     } catch (_) {
-      _message('Could not load your saved trails.');
+      _message('Could not load trails.');
       return false;
     }
   }
@@ -161,7 +156,7 @@ class _TrailHomeState extends State<TrailHome> {
       final regions = await _tiles.regions();
       if (mounted) setState(() => _regions = regions);
     } catch (_) {
-      _message('Could not load your downloaded maps.');
+      _message('Could not load offline maps.');
     }
     try {
       await _gps.follow(requestPermission: false);
@@ -169,7 +164,7 @@ class _TrailHomeState extends State<TrailHome> {
     try {
       await _pro.load();
     } catch (_) {
-      _message('The store is temporarily unavailable.');
+      _message('Store unavailable.');
     }
   }
 
@@ -184,8 +179,11 @@ class _TrailHomeState extends State<TrailHome> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _error(Object error) =>
-      error is StateError ? error.message : error.toString();
+  String _error(Object error, String fallback) => switch (error) {
+    StateError(:final message) => message,
+    FormatException(:final message) => message,
+    _ => fallback,
+  };
 
   @override
   void dispose() {
@@ -206,10 +204,10 @@ class _TrailHomeState extends State<TrailHome> {
           _map.camera.zoom.clamp(13, 19),
         );
       } else {
-        _message('Waiting for a GPS fix. Try again outdoors.');
+        _message('Waiting for GPS.');
       }
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'GPS unavailable.'));
     }
   }
 
@@ -234,7 +232,7 @@ class _TrailHomeState extends State<TrailHome> {
       });
       unawaited(_checkpointRecording(force: true));
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'Could not start recording.'));
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -247,13 +245,13 @@ class _TrailHomeState extends State<TrailHome> {
     try {
       final trail = await _gps.stop(_recordingName ?? _newRecordingName());
       if (trail.points.isEmpty && trail.waypoints.isEmpty) {
-        _message('No GPS points were recorded.');
+        _message('No recorded points.');
         return;
       }
       if (!mounted) return;
       await _finishRecording(trail);
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'Could not finish recording.'));
     } finally {
       if (mounted) setState(() => _finishing = false);
     }
@@ -279,15 +277,13 @@ class _TrailHomeState extends State<TrailHome> {
       try {
         await _draftStore.clear();
       } catch (_) {
-        _message(
-          'Recording saved, but its recovery copy could not be cleared.',
-        );
+        _message('Saved. Backup could not be removed.');
       }
       if (!mounted) return;
       setState(() => _pendingRecording = null);
       await _details(trail);
     } catch (e) {
-      _message('Recording not saved: ${_error(e)}');
+      _message(_error(e, 'Recording not saved.'));
     } finally {
       if (mounted) setState(() => _savingRecording = false);
     }
@@ -295,9 +291,7 @@ class _TrailHomeState extends State<TrailHome> {
 
   Future<void> _save(Trail trail) async {
     if (!await _libraryLoaded) {
-      throw StateError(
-        'Your saved trails could not be loaded. Restart the app before saving.',
-      );
+      throw StateError('Trails unavailable. Restart to save.');
     }
     final next = [trail, ..._trails];
     await _library.save(next);
@@ -306,7 +300,7 @@ class _TrailHomeState extends State<TrailHome> {
 
   Future<void> _waypoint() async {
     if (_gps.position == null) {
-      _message('Wait for a GPS fix first.');
+      _message('Waiting for GPS.');
       return;
     }
     final result = await showModalBottomSheet<({String name, String? image})>(
@@ -324,7 +318,7 @@ class _TrailHomeState extends State<TrailHome> {
         unawaited(_checkpointRecording(force: true));
       }
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'Could not add waypoint.'));
     }
   }
 
@@ -350,7 +344,7 @@ class _TrailHomeState extends State<TrailHome> {
       if (!_recording) _showTrail(trail);
       await _details(trail);
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'GPX import failed.'));
     }
   }
 
@@ -374,7 +368,7 @@ class _TrailHomeState extends State<TrailHome> {
         ),
       );
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'GPX export failed.'));
     }
   }
 
@@ -410,7 +404,6 @@ class _TrailHomeState extends State<TrailHome> {
     final action = await showModalBottomSheet<TrailAction>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => TrailDetails(trail: trail, canShow: !_recording),
     );
     if (!mounted) return;
@@ -444,9 +437,7 @@ class _TrailHomeState extends State<TrailHome> {
         points = positions.map(TrailPoint.new).toList();
       }
       if (points.any((point) => point.elevation == null)) {
-        _message(
-          'Some elevation data is unavailable; your route can still be saved.',
-        );
+        _message('Some elevations unavailable.');
       }
       final trail = Trail(
         name: 'Planned route ${_trails.length + 1}',
@@ -458,7 +449,7 @@ class _TrailHomeState extends State<TrailHome> {
       _showTrail(trail);
       await _details(trail);
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'Could not save route.'));
     } finally {
       if (mounted) setState(() => _savingPlan = false);
     }
@@ -514,7 +505,6 @@ class _TrailHomeState extends State<TrailHome> {
     final result = await showModalBottomSheet<OfflineRegion>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       isDismissible: false,
       enableDrag: false,
       builder: (context) => DownloadSheet(
@@ -532,7 +522,7 @@ class _TrailHomeState extends State<TrailHome> {
     if (!mounted) return;
     setState(() => _regions = regions);
     _openRegion(result, keepPlan: true);
-    _message('${result.name} saved for offline use.');
+    _message('Map downloaded.');
   }
 
   void _openRegion(OfflineRegion region, {bool keepPlan = false}) {
@@ -567,9 +557,6 @@ class _TrailHomeState extends State<TrailHome> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Delete ${region.name}?'),
-        content: const Text(
-          'The saved map tiles for this area will be removed.',
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -597,14 +584,13 @@ class _TrailHomeState extends State<TrailHome> {
         });
       }
     } catch (e) {
-      _message(_error(e));
+      _message(_error(e, 'Could not delete map.'));
     }
   }
 
   Future<void> _layerSheet() async {
     final selected = await showModalBottomSheet<MapStyle>(
       context: context,
-      showDragHandle: true,
       builder: (context) => LayerSheet(selected: _style, pro: _pro.enabled),
     );
     if (selected == null || !mounted) return;
@@ -622,7 +608,6 @@ class _TrailHomeState extends State<TrailHome> {
   Future<void> _paywall() async {
     await showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (_) => ProSheet(pro: _pro),
     );
   }
@@ -670,14 +655,13 @@ class _TrailHomeState extends State<TrailHome> {
                       ),
                     ),
                   ),
-                  FilledButton.tonalIcon(
+                  FilledButton.tonal(
                     onPressed: _paywall,
-                    icon: const Icon(CupertinoIcons.sparkles, size: 16),
-                    label: const Text('Pro'),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 37),
                       padding: const EdgeInsets.symmetric(horizontal: 13),
                     ),
+                    child: const Text('Pro'),
                   ),
                 ],
               ),
@@ -721,8 +705,7 @@ class _TrailHomeState extends State<TrailHome> {
                                   children: [
                                     Icon(
                                       renderOffline
-                                          ? CupertinoIcons
-                                                .check_mark_circled_solid
+                                          ? Icons.check_circle_rounded
                                           : Icons.public,
                                       size: 16,
                                       color: colors.primary,
@@ -755,14 +738,14 @@ class _TrailHomeState extends State<TrailHome> {
                                       onPressed: _selecting
                                           ? null
                                           : _layerSheet,
-                                      icon: const Icon(
-                                        CupertinoIcons.square_stack,
-                                      ),
+                                      icon: const Icon(Icons.layers_rounded),
                                     ),
                                     IconButton(
                                       tooltip: 'Center on GPS',
                                       onPressed: _locate,
-                                      icon: const Icon(CupertinoIcons.location),
+                                      icon: const Icon(
+                                        Icons.my_location_rounded,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -789,15 +772,15 @@ class _TrailHomeState extends State<TrailHome> {
               height: 64,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(CupertinoIcons.map),
+                  icon: Icon(Icons.map_rounded),
                   label: 'Explore',
                 ),
                 NavigationDestination(
-                  icon: Icon(CupertinoIcons.book),
+                  icon: Icon(Icons.book_rounded),
                   label: 'Trails',
                 ),
                 NavigationDestination(
-                  icon: Icon(CupertinoIcons.arrow_down_circle),
+                  icon: Icon(Icons.download_rounded),
                   label: 'Offline',
                 ),
               ],
@@ -810,11 +793,17 @@ class _TrailHomeState extends State<TrailHome> {
 
   Widget _mapPanel(Trail? trail) {
     final fix = _gps.position;
-    final colors = Theme.of(context).colorScheme;
-    final String? gps = fix == null
+    final gps = fix == null
         ? null
-        : '${fix.latitude.toStringAsFixed(4)}°, ${fix.longitude.toStringAsFixed(4)}°  •  ${fix.altitude.round()} m'
-              '${fix.heading.isFinite && fix.heading >= 0 ? '  •  ${fix.heading.round()}°' : ''}';
+        : Metrics([
+            (
+              'Coordinates',
+              '${fix.latitude.toStringAsFixed(4)}°, ${fix.longitude.toStringAsFixed(4)}°',
+            ),
+            ('Altitude', '${fix.altitude.round()} m'),
+            if (fix.heading.isFinite && fix.heading >= 0)
+              ('Heading', '${fix.heading.round()}°'),
+          ]);
     final Widget body;
     final pendingRecording = _pendingRecording;
     final recoveredRecording = _recoveredRecording;
@@ -826,7 +815,6 @@ class _TrailHomeState extends State<TrailHome> {
             'Frame your offline area',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
-          const Text('Pan or zoom to fit the area inside the frame.'),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -837,7 +825,7 @@ class _TrailHomeState extends State<TrailHome> {
               const Spacer(),
               FilledButton.icon(
                 onPressed: _areaFromMap,
-                icon: const Icon(CupertinoIcons.arrow_down_circle),
+                icon: const Icon(Icons.download_rounded),
                 label: const Text('Choose zoom'),
               ),
             ],
@@ -852,7 +840,7 @@ class _TrailHomeState extends State<TrailHome> {
             pendingRecording.name,
             style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
-          const Text('This recording has not been saved yet.'),
+          const Text('Not saved'),
           Wrap(
             spacing: 7,
             children: [
@@ -880,7 +868,7 @@ class _TrailHomeState extends State<TrailHome> {
           ),
           Text(
             recoveredRecording.state == RecordingState.paused
-                ? 'This recording was paused.'
+                ? 'Previously paused'
                 : recoveredRecording.trail.name,
           ),
           Wrap(
@@ -915,11 +903,13 @@ class _TrailHomeState extends State<TrailHome> {
             'Plan a route',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
-          Text(
-            count == 0
-                ? 'Tap the map to add route points.'
-                : '$count points  •  ${(distance / 1000).toStringAsFixed(2)} km',
-          ),
+          if (count == 0)
+            const Text('Tap to add points')
+          else
+            Metrics([
+              ('Points', '$count'),
+              ('Distance', '${(distance / 1000).toStringAsFixed(2)} km'),
+            ]),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -956,7 +946,7 @@ class _TrailHomeState extends State<TrailHome> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            paused ? 'PAUSED' : '● RECORDING',
+            paused ? 'PAUSED' : 'RECORDING',
             style: const TextStyle(
               color: TrailDesign.live,
               fontWeight: FontWeight.w800,
@@ -965,35 +955,34 @@ class _TrailHomeState extends State<TrailHome> {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            '${(stats.distance / 1000).toStringAsFixed(2)} km  ·  ${durationLabel(stats.duration)}  ·  ↑ ${stats.ascent.round()} m',
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-          ),
-          if (gps != null)
-            Text(
-              gps,
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
-            ),
+          Metrics([
+            ('Distance', '${(stats.distance / 1000).toStringAsFixed(2)} km'),
+            ('Time', durationLabel(stats.duration)),
+            ('Ascent', '${stats.ascent.round()} m'),
+          ]),
+          if (gps != null) ...[const SizedBox(height: 8), gps],
           const SizedBox(height: 8),
           Row(
             children: [
               IconButton(
                 tooltip: 'Add waypoint',
                 onPressed: _waypoint,
-                icon: const Icon(CupertinoIcons.flag),
+                icon: const Icon(Icons.flag_rounded),
               ),
               TextButton.icon(
                 onPressed: () {
                   _gps.togglePause();
                   unawaited(_checkpointRecording(force: true));
                 },
-                icon: Icon(paused ? CupertinoIcons.play : CupertinoIcons.pause),
+                icon: Icon(
+                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                ),
                 label: Text(paused ? 'Resume' : 'Pause'),
               ),
               const Spacer(),
               FilledButton.icon(
                 onPressed: _finishing ? null : _stop,
-                icon: const Icon(CupertinoIcons.stop_fill, size: 15),
+                icon: const Icon(Icons.stop_rounded, size: 15),
                 label: const Text('Finish'),
               ),
             ],
@@ -1005,17 +994,7 @@ class _TrailHomeState extends State<TrailHome> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _cacheOnly ? 'SAVED TO THIS DEVICE' : 'FIELD MAP',
-            style: TextStyle(
-              color: colors.primary,
-              letterSpacing: 1.6,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            _activeRegion?.name ?? _trail?.name ?? 'Explore the terrain',
+            _activeRegion?.name ?? _trail?.name ?? 'Terrain map',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -1024,14 +1003,7 @@ class _TrailHomeState extends State<TrailHome> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            gps ??
-                (_cacheOnly
-                    ? 'Tiles are loaded from your device.'
-                    : 'Plan a route or start a GPS track.'),
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-          ),
+          if (gps != null) ...[const SizedBox(height: 6), gps],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -1055,7 +1027,7 @@ class _TrailHomeState extends State<TrailHome> {
               IconButton(
                 tooltip: 'Select offline area',
                 onPressed: _selectArea,
-                icon: const Icon(CupertinoIcons.arrow_down_circle),
+                icon: const Icon(Icons.download_rounded),
               ),
             ],
           ),
@@ -1066,22 +1038,14 @@ class _TrailHomeState extends State<TrailHome> {
   }
 
   Widget _libraryPage() => _listPage(
-    eyebrow: 'YOUR OUTDOOR HISTORY',
     title: 'Trails',
-    subtitle: 'Recordings, planned routes and GPX files.',
     action: FilledButton.icon(
       onPressed: _import,
-      icon: const Icon(CupertinoIcons.arrow_down_doc),
+      icon: const Icon(Icons.file_open_rounded),
       label: const Text('Import GPX'),
     ),
     children: _trails.isEmpty
-        ? [
-            _empty(
-              CupertinoIcons.location_circle,
-              'No trails yet',
-              'Record an outing or import a GPX to get started.',
-            ),
-          ]
+        ? [_empty(Icons.location_on_rounded, 'No trails yet')]
         : [
             for (final trail in _trails)
               Panel(
@@ -1094,14 +1058,16 @@ class _TrailHomeState extends State<TrailHome> {
                       trail.name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      _trailSubtitles[trail] ??=
-                          '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km  ·  ${trail.points.length} points',
+                    subtitle: Metrics(
+                      _trailMetrics[trail] ??= [
+                        (
+                          'Distance',
+                          '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km',
+                        ),
+                        ('Points', '${trail.points.length}'),
+                      ],
                     ),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 17,
-                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 17),
                     onTap: () => _details(trail),
                   ),
                 ),
@@ -1110,22 +1076,14 @@ class _TrailHomeState extends State<TrailHome> {
   );
 
   Widget _downloadsPage() => _listPage(
-    eyebrow: 'READY WITHOUT SIGNAL',
     title: 'Offline maps',
-    subtitle: 'Keep a USGS topo map on your device.',
     action: FilledButton.icon(
       onPressed: _selectArea,
-      icon: const Icon(CupertinoIcons.plus_circle),
+      icon: const Icon(Icons.add_circle_rounded),
       label: const Text('Select area'),
     ),
     children: _regions.isEmpty
-        ? [
-            _empty(
-              CupertinoIcons.arrow_down_circle,
-              'No saved maps',
-              'Choose an area and download it before heading out.',
-            ),
-          ]
+        ? [_empty(Icons.download_rounded, 'No saved maps')]
         : [
             for (final region in _regions)
               Panel(
@@ -1133,19 +1091,19 @@ class _TrailHomeState extends State<TrailHome> {
                 child: Material(
                   type: MaterialType.transparency,
                   child: ListTile(
-                    leading: const Icon(
-                      CupertinoIcons.check_mark_circled_solid,
-                    ),
+                    leading: const Icon(Icons.check_circle_rounded),
                     title: Text(
                       region.name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${region.tiles} tiles  ·  ${megabytes(region.bytes)} MB  ·  Zoom ${region.minZoom}–${region.maxZoom}',
-                    ),
+                    subtitle: Metrics([
+                      ('Tiles', '${region.tiles}'),
+                      ('Size', '${megabytes(region.bytes)} MB'),
+                      ('Zoom', '${region.minZoom}–${region.maxZoom}'),
+                    ]),
                     trailing: IconButton(
                       tooltip: 'Delete saved area',
-                      icon: const Icon(CupertinoIcons.trash, size: 20),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
                       onPressed: () => _deleteRegion(region),
                     ),
                     onTap: () => _openRegion(region),
@@ -1155,7 +1113,7 @@ class _TrailHomeState extends State<TrailHome> {
           ],
   );
 
-  Widget _empty(IconData icon, String title, String text) => Panel(
+  Widget _empty(IconData icon, String title) => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1165,29 +1123,17 @@ class _TrailHomeState extends State<TrailHome> {
           title,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
-        Text(text),
       ],
     ),
   );
 
   Widget _listPage({
-    required String eyebrow,
     required String title,
-    required String subtitle,
     required Widget action,
     required List<Widget> children,
   }) => ListView(
     padding: const EdgeInsets.fromLTRB(18, 24, 18, 16),
     children: [
-      Text(
-        eyebrow,
-        style: TextStyle(
-          fontSize: 11,
-          letterSpacing: 1.6,
-          fontWeight: FontWeight.w800,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
       Text(
         title,
         style: const TextStyle(
@@ -1195,10 +1141,6 @@ class _TrailHomeState extends State<TrailHome> {
           fontWeight: FontWeight.w800,
           letterSpacing: -1.8,
         ),
-      ),
-      Text(
-        subtitle,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 17),
       Align(alignment: Alignment.centerLeft, child: action),

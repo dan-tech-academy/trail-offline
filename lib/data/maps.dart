@@ -12,7 +12,7 @@ import '../core/tile_math.dart';
 enum MapStyle {
   topo(
     'Topographic',
-    '© OpenStreetMap contributors · SRTM · OpenTopoMap (CC BY-SA)',
+    '© OpenStreetMap contributors, SRTM, OpenTopoMap (CC BY-SA)',
   ),
   usgs('USGS Offline Topo', 'USGS The National Map'),
   streets('OpenStreetMap', '© OpenStreetMap contributors'),
@@ -176,9 +176,7 @@ class TileStore {
     try {
       db = await _db;
       if (!pro && (count > freeTiles || (await regions()).isNotEmpty)) {
-        throw StateError(
-          'Your free plan includes one area of up to $freeTiles tiles.',
-        );
+        throw StateError('Free: 1 area, $freeTiles tiles max.');
       }
       region = await db.insert('regions', {
         'name': name,

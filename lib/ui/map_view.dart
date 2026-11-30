@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -98,17 +97,9 @@ class TrailMap extends StatelessWidget {
                       points: [for (final point in segment) point.position],
                       strokeWidth: 5,
                       color: const Color(0xFFAB392D),
-                      borderColor: Colors.white,
-                      borderStrokeWidth: 2,
                     ),
                 if (plan.length > 1)
-                  Polyline(
-                    points: plan,
-                    strokeWidth: 4,
-                    color: color,
-                    borderColor: Colors.white,
-                    borderStrokeWidth: 2,
-                  ),
+                  Polyline(points: plan, strokeWidth: 4, color: color),
               ],
             ),
             MarkerLayer(
@@ -133,11 +124,7 @@ class TrailMap extends StatelessWidget {
                     point: waypoint.position,
                     child: Tooltip(
                       message: waypoint.name ?? 'Waypoint',
-                      child: Icon(
-                        CupertinoIcons.flag_circle_fill,
-                        color: color,
-                        size: 28,
-                      ),
+                      child: Icon(Icons.flag_circle, color: color, size: 28),
                     ),
                   ),
                 if (planning)
@@ -234,9 +221,7 @@ class TrailMap extends StatelessWidget {
         ),
         if (selecting)
           Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: _AreaFrame(color)),
-            ),
+            child: IgnorePointer(child: CustomPaint(painter: _AreaFrame())),
           ),
       ],
     );
@@ -244,9 +229,6 @@ class TrailMap extends StatelessWidget {
 }
 
 class _AreaFrame extends CustomPainter {
-  _AreaFrame(this.color);
-  final Color color;
-
   @override
   void paint(Canvas canvas, Size size) {
     final frame = Rect.fromCenter(
@@ -261,21 +243,8 @@ class _AreaFrame extends CustomPainter {
         ..addRRect(RRect.fromRectAndRadius(frame, const Radius.circular(14))),
       Paint()..color = const Color(0x44000000),
     );
-    final stroke = Paint()
-      ..color = color
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-    for (final (point, dx, dy) in [
-      (frame.topLeft, 1, 1),
-      (frame.topRight, -1, 1),
-      (frame.bottomLeft, 1, -1),
-      (frame.bottomRight, -1, -1),
-    ]) {
-      canvas.drawLine(point, point.translate(16.0 * dx, 0), stroke);
-      canvas.drawLine(point, point.translate(0, 16.0 * dy), stroke);
-    }
   }
 
   @override
-  bool shouldRepaint(_AreaFrame oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_AreaFrame oldDelegate) => false;
 }

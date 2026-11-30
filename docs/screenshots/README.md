@@ -3,7 +3,11 @@
 These are framebuffer captures from a debug APK on an Android 36 (AOSP) emulator.
 
 - [Explore](explore.png): OpenTopoMap loaded around Mount Rainier.
-- [Airplane mode](offline-airplane.png): downloaded five USGS tiles at zooms 11–12, enabled airplane mode, disabled Wi-Fi, cold-launched the app, and reopened the 0.21 MB area from **Offline**.
-- [GPS recording](recording-airplane.png): injected three GPS fixes, two while the app was backgrounded with Android's location foreground service active. The app returned to the foreground in airplane mode and showed a 0.83 km track and 104 m ascent.
-- [GPX profile](gpx-profile.png): imported the public [Korita–Žbevnica test track](https://github.com/tkrajina/gpxpy/blob/120b03988024816a789458383eb9e2fea3b4b3b1/test_files/korita-zbevnica.gpx) through Android's file picker with airplane mode still on. The app displayed 871 track points, two waypoints, 14.91 km, and the elevation profile.
-- [GPX on the map](gpx-map.png): selected **Show on map**, then restored network access and selected OpenTopoMap to see the imported segments and waypoint pins on terrain.
+- [Trails](trails.png) and [Offline maps](offline.png): saved tracks and downloaded areas.
+- [Airplane mode](offline-airplane.png): cold-launched with Wi-Fi disabled and reopened an existing five-tile USGS area from **Offline**.
+- [GPS recording](recording-airplane.png): recorded mock GPS fixes in airplane mode. The track reached 0.66 km and 88 m ascent. See also [Add waypoint](waypoint.png) and the [saved track](recording-saved.png).
+- [Recovery](recovery.png): paused the track, force-stopped the process, and relaunched. The app offered to resume or save.
+- [GPX profile](gpx-profile.png): reopened the previously imported [Korita–Žbevnica test track](https://github.com/tkrajina/gpxpy/blob/120b03988024816a789458383eb9e2fea3b4b3b1/test_files/korita-zbevnica.gpx), with 871 track points, two waypoints, 14.91 km, and an elevation profile.
+- [GPX on the map](gpx-map.png): selected **Show on map** to see the imported segments and waypoint pins.
+- [Route planner](plan.png), [area selection](select-area.png), [download](download.png), [map layers](layers.png), [Trail Pro](pro.png), and the [delete confirmation](delete-area.png).
+- [Explore in dark mode](explore-dark.png).

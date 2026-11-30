@@ -137,7 +137,7 @@ class GpsRecorder extends ChangeNotifier {
 
   Future<void> follow({bool requestPermission = true}) async {
     if (!await _geolocator.isLocationServiceEnabled()) {
-      throw StateError('Enable location services to get a GPS fix.');
+      throw StateError('Enable location services.');
     }
     var permission = await _geolocator.checkPermission();
     if (permission == LocationPermission.denied && requestPermission) {
@@ -146,7 +146,7 @@ class GpsRecorder extends ChangeNotifier {
     if (permission != LocationPermission.always &&
         permission != LocationPermission.whileInUse) {
       if (requestPermission) {
-        throw StateError('Location permission is required to use GPS.');
+        throw StateError('Allow location access.');
       }
       return;
     }
@@ -250,7 +250,7 @@ class GpsRecorder extends ChangeNotifier {
 
   void waypoint(String name, String? photoPath) {
     final point = _currentPoint(name: name, photoPath: photoPath);
-    if (point == null) throw StateError('Wait for a GPS fix first.');
+    if (point == null) throw StateError('Waiting for GPS.');
     _waypoints.add(point);
     _contentRevision++;
     notifyListeners();

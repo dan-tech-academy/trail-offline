@@ -205,10 +205,7 @@ class _TrailHomeState extends State<TrailHome> {
       await _draftLoaded;
       if (!mounted || _recoveredRecording != recovered) return;
       _recordingName = recovered?.trail.name ?? _newRecordingName();
-      await _gps.start(
-        recovered: recovered?.trail,
-        paused: recovered?.state == RecordingState.paused,
-      );
+      await _gps.start(recovered: recovered?.trail);
       if (!mounted) return;
       setState(() {
         _recoveredRecording = null;

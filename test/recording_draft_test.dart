@@ -60,11 +60,12 @@ void main() {
 
     final recorder = _OfflineRecorder();
     addTearDown(recorder.dispose);
-    await recorder.start(recovered: recovered.trail, paused: true);
-    expect(recorder.state, RecordingState.paused);
-    expect(recorder.elapsed, const Duration(seconds: 42));
+    await recorder.start(recovered: recovered.trail);
+    expect(recorder.state, RecordingState.recording);
+    expect(recorder.elapsed, greaterThanOrEqualTo(const Duration(seconds: 42)));
     final finished = await recorder.stop(recovered.trail.name);
-    expect(finished.toJson(), paused.toJson());
+    expect(finished.toJson()['segments'], paused.toJson()['segments']);
+    expect(finished.toJson()['waypoints'], paused.toJson()['waypoints']);
     await reopened.clear();
     expect(await open().load(), isNull);
   });

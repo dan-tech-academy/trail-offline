@@ -203,7 +203,7 @@ class GpsRecorder extends ChangeNotifier {
           );
   }
 
-  Future<void> start({Trail? recovered, bool paused = false}) async {
+  Future<void> start({Trail? recovered}) async {
     if (state != RecordingState.idle) return;
     _segments
       ..clear()
@@ -213,15 +213,16 @@ class GpsRecorder extends ChangeNotifier {
       ..clear()
       ..addAll(recovered?.waypoints ?? []);
     _restoredElapsed = recovered?.elapsed ?? Duration.zero;
-    state = paused ? RecordingState.paused : RecordingState.recording;
+    state = RecordingState.recording;
     try {
       await follow();
     } catch (_) {
       state = RecordingState.idle;
       rethrow;
     }
-    _stopwatch.reset();
-    if (!paused) _stopwatch.start();
+    _stopwatch
+      ..reset()
+      ..start();
     if (!_disposed) notifyListeners();
   }
 

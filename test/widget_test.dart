@@ -1,11 +1,64 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:trail_offline/data/maps.dart';
 import 'package:trail_offline/main.dart';
 import 'package:trail_offline/ui/map_view.dart';
 
+class _TestGeolocator extends GeolocatorPlatform {
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      Stream.value(
+        Position(
+          longitude: -121.75,
+          latitude: 46.85,
+          timestamp: DateTime.utc(2026),
+          accuracy: 1,
+          altitude: 1000,
+          altitudeAccuracy: 1,
+          heading: 0,
+          headingAccuracy: 1,
+          speed: 0,
+          speedAccuracy: 1,
+        ),
+      );
+}
+
 void main() {
+  testWidgets('an unsaved GPS recording can be retried or exported', (
+    tester,
+  ) async {
+    final geolocator = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _TestGeolocator();
+    addTearDown(() => GeolocatorPlatform.instance = geolocator);
+    await tester.pumpWidget(const TrailApp());
+    await tester.pumpAndSettle();
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Record'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    expect(find.text('This recording has not been saved yet.'), findsOneWidget);
+    expect(find.text('Export GPX'), findsOneWidget);
+    expect(find.text('Record'), findsNothing);
+
+    await tester.tap(find.text('Retry save'));
+    await tester.pumpAndSettle();
+    expect(find.text('This recording has not been saved yet.'), findsOneWidget);
+  });
+
   testWidgets('offline camera cannot zoom far below the saved tiles', (
     tester,
   ) async {

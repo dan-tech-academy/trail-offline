@@ -711,18 +711,30 @@ class _TrailHomeState extends State<TrailHome> {
         : '${fix.latitude.toStringAsFixed(4)}°, ${fix.longitude.toStringAsFixed(4)}°  •  ${fix.altitude.round()} m'
               '${fix.heading.isFinite && fix.heading >= 0 ? '  •  ${fix.heading.round()}°' : ''}';
     final Widget body;
-    if (_pendingRecording != null) {
+    final pendingRecording = _pendingRecording;
+    if (pendingRecording != null) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _pendingRecording!.name,
+            pendingRecording.name,
             style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
           const Text('This recording has not been saved yet.'),
-          FilledButton(
-            onPressed: _savingRecording ? null : _saveRecording,
-            child: const Text('Retry save'),
+          Wrap(
+            spacing: 7,
+            children: [
+              FilledButton(
+                onPressed: _savingRecording ? null : _saveRecording,
+                child: const Text('Retry save'),
+              ),
+              TextButton(
+                onPressed: _savingRecording
+                    ? null
+                    : () => _export(pendingRecording),
+                child: const Text('Export GPX'),
+              ),
+            ],
           ),
         ],
       );

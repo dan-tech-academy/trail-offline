@@ -39,6 +39,7 @@ class _TrailHomeState extends State<TrailHome> {
   List<OfflineRegion> _regions = [];
   MapStyle _style = MapStyle.topo;
   Trail? _trail;
+  Trail? _pendingRecording;
   Timer? _clock;
   String? _areaName;
   int? _areaZoom;
@@ -50,6 +51,8 @@ class _TrailHomeState extends State<TrailHome> {
   bool _planning = false;
   bool _savingPlan = false;
   bool _starting = false;
+  bool _finishing = false;
+  bool _savingRecording = false;
 
   bool get _recording => _gps.state != RecordingState.idle;
 
@@ -131,6 +134,7 @@ class _TrailHomeState extends State<TrailHome> {
   }
 
   Future<void> _start() async {
+    if (_pendingRecording != null || _finishing) return;
     setState(() => _starting = true);
     try {
       await _gps.start();
@@ -149,6 +153,8 @@ class _TrailHomeState extends State<TrailHome> {
   }
 
   Future<void> _stop() async {
+    if (_finishing) return;
+    setState(() => _finishing = true);
     _clock?.cancel();
     try {
       final date = DateTime.now();
@@ -158,12 +164,32 @@ class _TrailHomeState extends State<TrailHome> {
         _message('No GPS points were recorded.');
         return;
       }
-      await _save(trail);
       if (!mounted) return;
-      setState(() => _trail = trail);
-      await _details(trail);
+      setState(() {
+        _trail = trail;
+        _pendingRecording = trail;
+      });
+      await _saveRecording();
     } catch (e) {
       _message(_error(e));
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  Future<void> _saveRecording() async {
+    final trail = _pendingRecording;
+    if (trail == null || _savingRecording) return;
+    setState(() => _savingRecording = true);
+    try {
+      await _save(trail);
+      if (!mounted) return;
+      setState(() => _pendingRecording = null);
+      await _details(trail);
+    } catch (e) {
+      _message('Recording not saved: ${_error(e)}');
+    } finally {
+      if (mounted) setState(() => _savingRecording = false);
     }
   }
 
@@ -480,7 +506,9 @@ class _TrailHomeState extends State<TrailHome> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final trail = _recording ? _gps.snapshot('Current recording') : _trail;
+    final trail = _recording
+        ? _gps.snapshot('Current recording')
+        : _pendingRecording ?? _trail;
     return Scaffold(
       body: SafeArea(
         child: Column(

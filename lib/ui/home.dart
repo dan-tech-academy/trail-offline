@@ -505,7 +505,11 @@ class _TrailHomeState extends State<TrailHome> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final renderedStyle = _selecting ? MapStyle.usgs : _style;
+    final renderedStyle = _selecting
+        ? MapStyle.usgs
+        : _style.premium && !_pro.enabled
+        ? MapStyle.topo
+        : _style;
     final renderOffline = _cacheOnly && !_selecting;
     final trail = _recording
         ? _gps.snapshot('Current recording')

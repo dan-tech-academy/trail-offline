@@ -109,6 +109,21 @@ class TrailMap extends StatelessWidget {
             ),
             MarkerLayer(
               markers: [
+                for (final segment in trail?.segments ?? <List<TrailPoint>>[])
+                  if (segment.length == 1)
+                    Marker(
+                      point: segment.single.position,
+                      width: 20,
+                      height: 20,
+                      child: const Tooltip(
+                        message: 'Track point',
+                        child: Icon(
+                          Icons.circle,
+                          color: Color(0xFFAB392D),
+                          size: 15,
+                        ),
+                      ),
+                    ),
                 for (final waypoint in trail?.waypoints ?? <TrailPoint>[])
                   Marker(
                     point: waypoint.position,

@@ -358,7 +358,7 @@ class _TrailHomeState extends State<TrailHome> {
   }
 
   void _tapMap(LatLng point) {
-    if (_planning && !_savingPlan && _plan.length < 60) {
+    if (_planning && !_selecting && !_savingPlan && _plan.length < 60) {
       setState(() => _plan.add(point));
     }
   }
@@ -366,10 +366,6 @@ class _TrailHomeState extends State<TrailHome> {
   void _selectArea() => setState(() {
     _page = 0;
     _selecting = true;
-    _planning = false;
-    _plan.clear();
-    _cacheOnly = false;
-    _style = MapStyle.usgs;
   });
 
   Future<void> _areaFromMap() async {
@@ -508,6 +504,8 @@ class _TrailHomeState extends State<TrailHome> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final renderedStyle = _selecting ? MapStyle.usgs : _style;
+    final renderOffline = _cacheOnly && !_selecting;
     final trail = _recording
         ? _gps.snapshot('Current recording')
         : _pendingRecording ?? _trail;
@@ -566,18 +564,18 @@ class _TrailHomeState extends State<TrailHome> {
                           children: [
                             TrailMap(
                               controller: _map,
-                              style: _style,
+                              style: renderedStyle,
                               store: _tiles,
                               revision: _revision,
-                              cacheOnly: _cacheOnly,
+                              cacheOnly: renderOffline,
                               offlineMaxZoom: _areaZoom,
                               offlineMinZoom: _areaMinZoom,
                               onReady: () => _ready = true,
                               onTap: _tapMap,
                               position: _gps.position,
                               trail: trail,
-                              planning: _planning,
-                              plan: _plan,
+                              planning: _planning && !_selecting,
+                              plan: _selecting ? const [] : _plan,
                               selecting: _selecting,
                             ),
                             Positioned(
@@ -592,7 +590,7 @@ class _TrailHomeState extends State<TrailHome> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      _cacheOnly
+                                      renderOffline
                                           ? CupertinoIcons
                                                 .check_mark_circled_solid
                                           : Icons.public,
@@ -601,9 +599,9 @@ class _TrailHomeState extends State<TrailHome> {
                                     ),
                                     const SizedBox(width: 7),
                                     Text(
-                                      _cacheOnly
+                                      renderOffline
                                           ? 'OFFLINE MAP'
-                                          : _style.label.toUpperCase(),
+                                          : renderedStyle.label.toUpperCase(),
                                       style: TextStyle(
                                         fontSize: 10,
                                         letterSpacing: 1.35,
@@ -624,7 +622,9 @@ class _TrailHomeState extends State<TrailHome> {
                                   children: [
                                     IconButton(
                                       tooltip: 'Map layers',
-                                      onPressed: _layerSheet,
+                                      onPressed: _selecting
+                                          ? null
+                                          : _layerSheet,
                                       icon: const Icon(
                                         CupertinoIcons.square_stack,
                                       ),

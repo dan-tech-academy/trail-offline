@@ -1,9 +1,34 @@
+import 'dart:convert';
+
 import 'package:latlong2/latlong.dart';
 import 'package:xml/xml.dart';
 
 import 'trail.dart';
 
 class Gpx {
+  static Trail parseBytes(
+    List<int> bytes, {
+    String fallbackName = 'Imported GPX',
+  }) {
+    String text;
+    if (bytes.length >= 2 &&
+        ((bytes[0] == 0xFF && bytes[1] == 0xFE) ||
+            (bytes[0] == 0xFE && bytes[1] == 0xFF))) {
+      if (bytes.length.isOdd)
+        throw const FormatException('Incomplete UTF-16 GPX file.');
+      final littleEndian = bytes[0] == 0xFF;
+      text = String.fromCharCodes([
+        for (var i = 2; i < bytes.length; i += 2)
+          littleEndian
+              ? bytes[i] | (bytes[i + 1] << 8)
+              : (bytes[i] << 8) | bytes[i + 1],
+      ]);
+    } else {
+      text = utf8.decode(bytes);
+    }
+    return parse(text, fallbackName: fallbackName);
+  }
+
   static Trail parse(String source, {String fallbackName = 'Imported GPX'}) {
     final root = XmlDocument.parse(source).rootElement;
     if (root.name.local != 'gpx') {

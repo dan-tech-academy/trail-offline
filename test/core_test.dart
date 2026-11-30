@@ -5,6 +5,25 @@ import 'package:trail_offline/core/tile_math.dart';
 import 'package:trail_offline/core/trail.dart';
 
 void main() {
+  test('GPX imports UTF-16 little- and big-endian files with a BOM', () {
+    const xml = '<gpx><wpt lat="4" lon="5"><name>Đèo 🏔</name></wpt></gpx>';
+    for (final littleEndian in [true, false]) {
+      final bytes = [
+        if (littleEndian) ...[0xFF, 0xFE] else ...[0xFE, 0xFF],
+        for (final code in xml.codeUnits)
+          if (littleEndian) ...[
+            code & 0xFF,
+            code >> 8,
+          ] else ...[
+            code >> 8,
+            code & 0xFF,
+          ],
+      ];
+      expect(Gpx.parseBytes(bytes).waypoints.single.name, 'Đèo 🏔');
+    }
+    expect(() => Gpx.parseBytes([0xFF, 0xFE, 0x61]), throwsFormatException);
+  });
+
   test(
     'GPX parses namespaced tracks, routes and waypoints then round-trips',
     () {

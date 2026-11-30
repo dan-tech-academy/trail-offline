@@ -237,8 +237,8 @@ class _TrailHomeState extends State<TrailHome> {
         throw const FormatException('Choose a GPX file smaller than 20 MB.');
       }
       final value = await selected.readAsBytes();
-      final trail = Gpx.parse(
-        utf8.decode(value),
+      final trail = Gpx.parseBytes(
+        value,
         fallbackName: selected.name.substring(0, selected.name.length - 4),
       );
       await _save(trail);

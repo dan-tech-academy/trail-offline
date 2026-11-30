@@ -5,8 +5,9 @@ import 'package:flutter/services.dart';
 import 'ui/design.dart';
 import 'ui/home.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks([TrailDesign.fontFamily], text);

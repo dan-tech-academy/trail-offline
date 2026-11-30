@@ -989,21 +989,26 @@ class _TrailHomeState extends State<TrailHome> {
             for (final region in _regions)
               Panel(
                 padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(CupertinoIcons.check_mark_circled_solid),
-                  title: Text(
-                    region.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const Icon(
+                      CupertinoIcons.check_mark_circled_solid,
+                    ),
+                    title: Text(
+                      region.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${region.tiles} tiles  ·  ${megabytes(region.bytes)} MB  ·  Zoom ${region.minZoom}–${region.maxZoom}',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Delete saved area',
+                      icon: const Icon(CupertinoIcons.trash, size: 20),
+                      onPressed: () => _deleteRegion(region),
+                    ),
+                    onTap: () => _openRegion(region),
                   ),
-                  subtitle: Text(
-                    '${region.tiles} tiles  ·  ${megabytes(region.bytes)} MB  ·  Zoom ${region.minZoom}–${region.maxZoom}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Delete saved area',
-                    icon: const Icon(CupertinoIcons.trash, size: 20),
-                    onPressed: () => _deleteRegion(region),
-                  ),
-                  onTap: () => _openRegion(region),
                 ),
               ),
           ],

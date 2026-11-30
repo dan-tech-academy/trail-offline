@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/trail.dart';
 
 class TrailLibrary {
+  static const _photoDirectory = 'waypoints';
   late final _prefs = SharedPreferencesAsync();
 
   Future<List<Trail>> load() async {
@@ -29,19 +30,31 @@ class TrailLibrary {
 
   Future<String> keepPhoto(String path) async {
     final docs = await getApplicationDocumentsDirectory();
-    final directory = await Directory('${docs.path}/waypoints')
+    final directory = await Directory('${docs.path}/$_photoDirectory')
         .create(recursive: true);
     final name =
         '${DateTime.now().microsecondsSinceEpoch}-${File(path).uri.pathSegments.last}';
     await File(path).copy('${directory.path}/$name');
-    return 'waypoints/$name';
+    return '$_photoDirectory/$name';
   }
 
   static Future<File> resolvePhoto(String path) async {
     final file = File(path);
-    if (file.isAbsolute) return file;
+    var relativePath = path;
+    if (file.isAbsolute) {
+      if (await file.exists()) return file;
+      final segments = file.uri.pathSegments;
+      if (segments.length < 2 ||
+          segments[segments.length - 2] != _photoDirectory ||
+          segments.last.isEmpty ||
+          segments.last == '.' ||
+          segments.last == '..') {
+        return file;
+      }
+      relativePath = '$_photoDirectory/${segments.last}';
+    }
     final docs = await getApplicationDocumentsDirectory();
-    return File('${docs.path}/$path');
+    return File('${docs.path}/$relativePath');
   }
 }
 

@@ -25,18 +25,20 @@ class TrailHome extends StatefulWidget {
     this.tileStore,
     this.recordingDraftStore,
     this.library,
+    this.gps,
   });
 
   final TileStore? tileStore;
   final RecordingDraftStore? recordingDraftStore;
   final TrailLibrary? library;
+  final GpsRecorder? gps;
 
   @override
   State<TrailHome> createState() => _TrailHomeState();
 }
 
 class _TrailHomeState extends State<TrailHome> {
-  final _gps = GpsRecorder();
+  late final _gps = widget.gps ?? GpsRecorder();
   late final _tiles = widget.tileStore ?? TileStore();
   late final _draftStore = widget.recordingDraftStore ?? RecordingDraftStore();
   late final _library = widget.library ?? TrailLibrary();
@@ -68,6 +70,7 @@ class _TrailHomeState extends State<TrailHome> {
   bool _finishing = false;
   bool _savingRecording = false;
   int _checkpointsInFlight = 0;
+  (RecordingState, int, int)? _lastCheckpoint;
   bool _draftWarningShown = false;
 
   bool get _recording => _gps.state != RecordingState.idle;
@@ -109,9 +112,10 @@ class _TrailHomeState extends State<TrailHome> {
     return 'Trail · ${date.month}/${date.day}';
   }
 
-  Future<void> _writeDraft(RecordingDraft draft) async {
+  Future<bool> _writeDraft(RecordingDraft draft) async {
     try {
       await _draftStore.save(draft);
+      return true;
     } catch (_) {
       if (!_draftWarningShown) {
         _draftWarningShown = true;
@@ -119,6 +123,7 @@ class _TrailHomeState extends State<TrailHome> {
           'Could not back up this recording. Finish and save before closing the app.',
         );
       }
+      return false;
     }
   }
 
@@ -126,11 +131,15 @@ class _TrailHomeState extends State<TrailHome> {
     if (!_recording || _finishing || (_checkpointsInFlight > 0 && !force)) {
       return;
     }
+    final key = (_gps.state, _gps.contentRevision, _gps.elapsed.inMilliseconds);
+    if (key == _lastCheckpoint && _checkpointsInFlight == 0) return;
     final trail = _gps.snapshot(_recordingName ?? _newRecordingName());
     if (trail.points.isEmpty && trail.waypoints.isEmpty) return;
     _checkpointsInFlight++;
     try {
-      await _writeDraft(RecordingDraft(trail, _gps.state));
+      if (await _writeDraft(RecordingDraft(trail, _gps.state))) {
+        _lastCheckpoint = key;
+      }
     } finally {
       _checkpointsInFlight--;
     }
@@ -260,7 +269,7 @@ class _TrailHomeState extends State<TrailHome> {
     await _saveRecording(backup: backup);
   }
 
-  Future<void> _saveRecording({Future<void>? backup}) async {
+  Future<void> _saveRecording({Future<bool>? backup}) async {
     final trail = _pendingRecording;
     if (trail == null || _savingRecording) return;
     setState(() => _savingRecording = true);

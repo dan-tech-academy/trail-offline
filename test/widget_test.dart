@@ -48,15 +48,24 @@ class _TestTileStore extends TileStore {
 
 class _MemoryDraftStore extends RecordingDraftStore {
   RecordingDraft? draft;
+  int writes = 0;
 
   @override
   Future<RecordingDraft?> load() async => draft;
 
   @override
-  Future<void> save(RecordingDraft value) async => draft = value;
+  Future<void> save(RecordingDraft value) async {
+    writes++;
+    draft = value;
+  }
 
   @override
   Future<void> clear() async => draft = null;
+}
+
+class _TestRecorder extends GpsRecorder {
+  @override
+  Future<void> follow({bool requestPermission = true}) async {}
 }
 
 class _TestLibrary extends TrailLibrary {
@@ -81,6 +90,36 @@ void main() {
       [TrailPoint(LatLng(46.85, -121.75))],
     ],
   );
+
+  testWidgets('unchanged paused recordings are not repeatedly checkpointed', (
+    tester,
+  ) async {
+    final drafts = _MemoryDraftStore()
+      ..draft = const RecordingDraft(recoveredTrail, RecordingState.paused);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrailHome(
+          tileStore: _TestTileStore(),
+          recordingDraftStore: drafts,
+          gps: _TestRecorder(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _clearSnackBars(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resume recording'));
+    await tester.pumpAndSettle();
+    expect(drafts.draft?.state, RecordingState.recording);
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(drafts.draft?.state, RecordingState.paused);
+    final writes = drafts.writes;
+
+    await tester.pump(const Duration(seconds: 6));
+    expect(drafts.writes, writes);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('area selection overrides recovery actions until canceled', (
     tester,

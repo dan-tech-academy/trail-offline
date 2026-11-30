@@ -126,8 +126,10 @@ class GpsRecorder extends ChangeNotifier {
   final _segments = <List<TrailPoint>>[];
   final _waypoints = <TrailPoint>[];
   bool _disposed = false;
+  int _contentRevision = 0;
 
   Duration get elapsed => _restoredElapsed + _stopwatch.elapsed;
+  int get contentRevision => _contentRevision;
 
   Future<void> follow({bool requestPermission = true}) async {
     if (!await Geolocator.isLocationServiceEnabled()) {
@@ -179,6 +181,7 @@ class GpsRecorder extends ChangeNotifier {
           final segment = _segments.last;
           if (segment.isEmpty || segment.last.position != point.position) {
             segment.add(point);
+            _contentRevision++;
           }
         }
         notifyListeners();
@@ -213,6 +216,7 @@ class GpsRecorder extends ChangeNotifier {
       ..clear()
       ..addAll(recovered?.waypoints ?? []);
     _restoredElapsed = recovered?.elapsed ?? Duration.zero;
+    _contentRevision++;
     state = RecordingState.recording;
     try {
       await follow();
@@ -242,6 +246,7 @@ class GpsRecorder extends ChangeNotifier {
     final point = _currentPoint(name: name, photoPath: photoPath);
     if (point == null) throw StateError('Wait for a GPS fix first.');
     _waypoints.add(point);
+    _contentRevision++;
     notifyListeners();
   }
 

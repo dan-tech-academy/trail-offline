@@ -59,6 +59,15 @@ class _MemoryDraftStore extends RecordingDraftStore {
   Future<void> clear() async => draft = null;
 }
 
+class _TestLibrary extends TrailLibrary {
+  _TestLibrary(this.trails);
+
+  final List<Trail> trails;
+
+  @override
+  Future<List<Trail>> load() async => trails;
+}
+
 void _clearSnackBars(WidgetTester tester) {
   tester
       .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
@@ -72,6 +81,47 @@ void main() {
       [TrailPoint(LatLng(46.85, -121.75))],
     ],
   );
+
+  testWidgets('show on map selects a saved trail before the recovery preview', (
+    tester,
+  ) async {
+    const saved = Trail(
+      name: 'Saved walk',
+      segments: [
+        [TrailPoint(LatLng(46.86, -121.74))],
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrailHome(
+          tileStore: _TestTileStore(),
+          recordingDraftStore: _MemoryDraftStore()
+            ..draft = const RecordingDraft(
+              recoveredTrail,
+              RecordingState.paused,
+            ),
+          library: _TestLibrary([saved]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _clearSnackBars(tester);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TrailMap>(find.byType(TrailMap)).trail,
+      recoveredTrail,
+    );
+
+    await tester.tap(find.text('Trails'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saved walk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show on map'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TrailMap>(find.byType(TrailMap)).trail, saved);
+    expect(find.text('Recovered recording'), findsOneWidget);
+  });
 
   testWidgets(
     'a recovered recording can still be retried or exported after save fails',

@@ -20,10 +20,16 @@ import 'map_view.dart';
 import 'sheets.dart';
 
 class TrailHome extends StatefulWidget {
-  const TrailHome({super.key, this.tileStore, this.recordingDraftStore});
+  const TrailHome({
+    super.key,
+    this.tileStore,
+    this.recordingDraftStore,
+    this.library,
+  });
 
   final TileStore? tileStore;
   final RecordingDraftStore? recordingDraftStore;
+  final TrailLibrary? library;
 
   @override
   State<TrailHome> createState() => _TrailHomeState();
@@ -33,7 +39,7 @@ class _TrailHomeState extends State<TrailHome> {
   final _gps = GpsRecorder();
   late final _tiles = widget.tileStore ?? TileStore();
   late final _draftStore = widget.recordingDraftStore ?? RecordingDraftStore();
-  final _library = TrailLibrary();
+  late final _library = widget.library ?? TrailLibrary();
   final _elevations = Elevations();
   final _pro = ProAccess();
   final _map = MapController();
@@ -623,7 +629,7 @@ class _TrailHomeState extends State<TrailHome> {
     final renderOffline = _cacheOnly && !_selecting;
     final trail = _recording
         ? _gps.snapshot('Current recording')
-        : _pendingRecording ?? _recoveredRecording?.trail ?? _trail;
+        : _trail ?? _pendingRecording ?? _recoveredRecording?.trail;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -1071,21 +1077,24 @@ class _TrailHomeState extends State<TrailHome> {
             for (final trail in _trails)
               Panel(
                 padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.route_rounded),
-                  title: Text(
-                    trail.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const Icon(Icons.route_rounded),
+                    title: Text(
+                      trail.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      _trailSubtitles[trail] ??=
+                          '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km  ·  ${trail.points.length} points',
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 17,
+                    ),
+                    onTap: () => _details(trail),
                   ),
-                  subtitle: Text(
-                    _trailSubtitles[trail] ??=
-                        '${(TrailStats.of(trail).distance / 1000).toStringAsFixed(2)} km  ·  ${trail.points.length} points',
-                  ),
-                  trailing: const Icon(
-                    CupertinoIcons.chevron_forward,
-                    size: 17,
-                  ),
-                  onTap: () => _details(trail),
                 ),
               ),
           ],

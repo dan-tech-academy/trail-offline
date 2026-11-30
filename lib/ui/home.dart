@@ -296,6 +296,7 @@ class _TrailHomeState extends State<TrailHome> {
         CameraFit.coordinates(
           coordinates: points,
           padding: const EdgeInsets.all(65),
+          minZoom: _offlineZoomFloor,
           maxZoom: 16,
         ),
       );
@@ -371,6 +372,16 @@ class _TrailHomeState extends State<TrailHome> {
     _selecting = true;
   });
 
+  double get _offlineZoomFloor =>
+      minimumMapZoom(_cacheOnly ? _activeRegion?.minZoom : null);
+
+  void _cancelAreaSelection() {
+    if (_ready && _map.camera.zoom < _offlineZoomFloor) {
+      _map.move(_map.camera.center, _offlineZoomFloor);
+    }
+    setState(() => _selecting = false);
+  }
+
   Future<void> _areaFromMap() async {
     if (!_ready) return;
     final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
@@ -433,7 +444,16 @@ class _TrailHomeState extends State<TrailHome> {
       _revision++;
     });
     if (_ready) {
-      _map.move(region.bounds.center, region.maxZoom + 1.4);
+      final zoom = region.maxZoom + 1.4;
+      if (zoom < _map.camera.minZoom!) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _activeRegion == region && !_selecting) {
+            _map.move(region.bounds.center, zoom);
+          }
+        });
+      } else {
+        _map.move(region.bounds.center, zoom);
+      }
     }
   }
 
@@ -719,7 +739,7 @@ class _TrailHomeState extends State<TrailHome> {
           Row(
             children: [
               TextButton(
-                onPressed: () => setState(() => _selecting = false),
+                onPressed: _cancelAreaSelection,
                 child: const Text('Cancel'),
               ),
               const Spacer(),

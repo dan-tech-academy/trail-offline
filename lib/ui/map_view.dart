@@ -12,6 +12,9 @@ import 'design.dart';
 
 const rainier = LatLng(46.8502, -121.7527);
 
+double minimumMapZoom(int? offlineMinZoom) =>
+    math.max(3, (offlineMinZoom ?? 3) - 2).toDouble();
+
 class TrailMap extends StatelessWidget {
   const TrailMap({
     super.key,
@@ -50,6 +53,7 @@ class TrailMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final fix = position;
     final color = Theme.of(context).colorScheme.primary;
+    final minZoom = minimumMapZoom(cacheOnly ? offlineMinZoom : null);
     final background = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF172019)
         : const Color(0xFFE5EBDD);
@@ -59,8 +63,8 @@ class TrailMap extends StatelessWidget {
           mapController: controller,
           options: MapOptions(
             initialCenter: rainier,
-            initialZoom: 12,
-            minZoom: 3,
+            initialZoom: math.max(12, minZoom),
+            minZoom: minZoom,
             maxZoom: 19,
             backgroundColor: background,
             interactionOptions: const InteractionOptions(

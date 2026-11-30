@@ -1,9 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trail_offline/data/maps.dart';
 import 'package:trail_offline/main.dart';
+import 'package:trail_offline/ui/map_view.dart';
 
 void main() {
+  testWidgets('offline camera cannot zoom far below the saved tiles', (
+    tester,
+  ) async {
+    final controller = MapController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrailMap(
+          controller: controller,
+          style: MapStyle.usgs,
+          store: TileStore(),
+          revision: 0,
+          cacheOnly: true,
+          offlineMaxZoom: 16,
+          offlineMinZoom: 16,
+          onReady: () {},
+          onTap: (_) {},
+          position: null,
+          trail: null,
+          planning: false,
+          plan: const [],
+          selecting: false,
+        ),
+      ),
+    );
+    expect(controller.camera.zoom, 14);
+    expect(controller.camera.clampZoom(3), 14);
+    expect(tester.widget<TileLayer>(find.byType(TileLayer)).minNativeZoom, 16);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('offline tab opens the map area selector', (tester) async {
     await tester.pumpWidget(const TrailApp());
     expect(find.text('Explore the terrain'), findsOneWidget);

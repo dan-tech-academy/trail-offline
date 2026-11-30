@@ -26,7 +26,9 @@ Download sizes are estimates until the transfer completes. Reopen a map through 
 
 ## Screenshots
 
-Android emulator captures belong in [docs/screenshots](docs/screenshots/).
+<img src="docs/screenshots/explore.png" alt="Mount Rainier topographic map" width="218"> <img src="docs/screenshots/offline-airplane.png" alt="Downloaded USGS map reopened in airplane mode" width="218"> <img src="docs/screenshots/recording-airplane.png" alt="GPS track being recorded without network" width="218"> <img src="docs/screenshots/gpx-profile.png" alt="Imported GPX elevation profile" width="218">
+
+See [emulator verification notes](docs/screenshots/).
 
 ## Getting started
 

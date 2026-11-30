@@ -809,7 +809,33 @@ class _TrailHomeState extends State<TrailHome> {
     final Widget body;
     final pendingRecording = _pendingRecording;
     final recoveredRecording = _recoveredRecording;
-    if (pendingRecording != null) {
+    if (_selecting) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Frame your offline area',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
+          const Text('Pan or zoom to fit the area inside the frame.'),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              TextButton(
+                onPressed: _cancelAreaSelection,
+                child: const Text('Cancel'),
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                onPressed: _areaFromMap,
+                icon: const Icon(CupertinoIcons.arrow_down_circle),
+                label: const Text('Choose zoom'),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (pendingRecording != null) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -863,32 +889,6 @@ class _TrailHomeState extends State<TrailHome> {
                     ? null
                     : () => _finishRecording(recoveredRecording.trail),
                 child: const Text('Save recovered track'),
-              ),
-            ],
-          ),
-        ],
-      );
-    } else if (_selecting) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Frame your offline area',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-          ),
-          const Text('Pan or zoom to fit the area inside the frame.'),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              TextButton(
-                onPressed: _cancelAreaSelection,
-                child: const Text('Cancel'),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: _areaFromMap,
-                icon: const Icon(CupertinoIcons.arrow_down_circle),
-                label: const Text('Choose zoom'),
               ),
             ],
           ),

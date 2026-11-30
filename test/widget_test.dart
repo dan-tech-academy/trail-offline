@@ -82,6 +82,36 @@ void main() {
     ],
   );
 
+  testWidgets('area selection overrides recovery actions until canceled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrailHome(
+          tileStore: _TestTileStore(),
+          recordingDraftStore: _MemoryDraftStore()
+            ..draft = const RecordingDraft(
+              recoveredTrail,
+              RecordingState.paused,
+            ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _clearSnackBars(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Offline'));
+    await tester.pump();
+    await tester.tap(find.text('Select area'));
+    await tester.pump();
+    expect(find.text('Choose zoom'), findsOneWidget);
+    expect(find.text('Resume recording'), findsNothing);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(find.text('Resume recording'), findsOneWidget);
+  });
+
   testWidgets('show on map selects a saved trail before the recovery preview', (
     tester,
   ) async {

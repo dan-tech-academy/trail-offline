@@ -85,6 +85,7 @@ class ProAccess extends ChangeNotifier {
       if (body['active'] != true ||
           expiration == null ||
           !expiration.isAfter(DateTime.now())) {
+        _expiration = null;
         _message('No active yearly subscription was verified.');
         return;
       }

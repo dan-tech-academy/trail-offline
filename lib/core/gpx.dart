@@ -14,8 +14,9 @@ class Gpx {
     if (bytes.length >= 2 &&
         ((bytes[0] == 0xFF && bytes[1] == 0xFE) ||
             (bytes[0] == 0xFE && bytes[1] == 0xFF))) {
-      if (bytes.length.isOdd)
+      if (bytes.length.isOdd) {
         throw const FormatException('Incomplete UTF-16 GPX file.');
+      }
       final littleEndian = bytes[0] == 0xFF;
       text = String.fromCharCodes([
         for (var i = 2; i < bytes.length; i += 2)

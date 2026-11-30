@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-
+import 'package:flutter_test/flutter_test.dart';
 import 'package:trail_offline/main.dart';
 
 void main() {
@@ -25,6 +25,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('1 points'), findsOneWidget);
 
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .removeCurrentSnackBar();
+    await tester.pump();
     await tester.tap(find.text('Offline'));
     await tester.pump();
     await tester.tap(find.text('Select area'));

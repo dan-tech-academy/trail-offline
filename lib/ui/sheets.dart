@@ -476,8 +476,9 @@ class TrailDetails extends StatelessWidget {
                       future: TrailLibrary.resolvePhoto(waypoint.photoPath!),
                       builder: (context, snapshot) {
                         final file = snapshot.data;
-                        if (file == null)
+                        if (file == null) {
                           return const Icon(CupertinoIcons.flag);
+                        }
                         return Image.file(
                           file,
                           height: 42,

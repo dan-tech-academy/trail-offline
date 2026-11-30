@@ -54,31 +54,42 @@ class Elevations {
       }
     }
     if (misses.isNotEmpty) {
-      final uri = Uri.https('api.opentopodata.org', '/v1/srtm90m', {
-        'locations': misses.values
-            .map((p) => '${p.latitude},${p.longitude}')
-            .join('|'),
-      });
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw StateError('Elevation service unavailable.');
-      }
-      final elevations =
-          (jsonDecode(response.body) as Map<String, dynamic>)['results']
-              as List<dynamic>;
-      if (elevations.length != misses.length) {
-        throw StateError('Unexpected elevation response.');
-      }
-      var i = 0;
-      for (final k in misses.keys) {
-        final height = (elevations[i++] as Map<String, dynamic>)['elevation'];
-        if (height is num && height.isFinite) {
-          cache[k] = height.toDouble();
-          await _prefs.setDouble('elev:$k', height.toDouble());
-        }
+      try {
+        await _fetch(misses, cache);
+      } catch (_) {
+        // Cached elevations remain usable when lookup or caching fails.
       }
     }
     return [for (final p in positions) TrailPoint(p, elevation: cache[key(p)])];
+  }
+
+  Future<void> _fetch(
+    Map<String, LatLng> misses,
+    Map<String, double> cache,
+  ) async {
+    final uri = Uri.https('api.opentopodata.org', '/v1/srtm90m', {
+      'locations': misses.values
+          .map((p) => '${p.latitude},${p.longitude}')
+          .join('|'),
+    });
+    final response = await http.get(uri).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw StateError('Elevation service unavailable.');
+    }
+    final elevations =
+        (jsonDecode(response.body) as Map<String, dynamic>)['results']
+            as List<dynamic>;
+    if (elevations.length != misses.length) {
+      throw StateError('Unexpected elevation response.');
+    }
+    var i = 0;
+    for (final k in misses.keys) {
+      final height = (elevations[i++] as Map<String, dynamic>)['elevation'];
+      if (height is num && height.isFinite) {
+        cache[k] = height.toDouble();
+        await _prefs.setDouble('elev:$k', height.toDouble());
+      }
+    }
   }
 }
 

@@ -339,7 +339,11 @@ class _TrailHomeState extends State<TrailHome> {
         points = await _elevations.fill(positions);
       } catch (_) {
         points = positions.map(TrailPoint.new).toList();
-        _message('Elevation is unavailable; your route can still be saved.');
+      }
+      if (points.any((point) => point.elevation == null)) {
+        _message(
+          'Some elevation data is unavailable; your route can still be saved.',
+        );
       }
       final trail = Trail(
         name: 'Planned route ${_trails.length + 1}',

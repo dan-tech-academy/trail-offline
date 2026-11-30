@@ -66,6 +66,9 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/fonts/OFL.txt
+
   fonts:
     - family: Be Vietnam Pro
       fonts:

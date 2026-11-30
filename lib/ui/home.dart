@@ -34,6 +34,7 @@ class _TrailHomeState extends State<TrailHome> {
   final _map = MapController();
   final _mapKey = GlobalKey();
   final _plan = <LatLng>[];
+  late final Future<bool> _libraryLoaded;
   List<Trail> _trails = [];
   List<OfflineRegion> _regions = [];
   MapStyle _style = MapStyle.topo;
@@ -57,21 +58,27 @@ class _TrailHomeState extends State<TrailHome> {
     super.initState();
     _gps.addListener(_refresh);
     _pro.addListener(_refresh);
+    _libraryLoaded = _loadLibrary();
     unawaited(_load());
+  }
+
+  Future<bool> _loadLibrary() async {
+    try {
+      final trails = await _library.load();
+      if (mounted) setState(() => _trails = trails);
+      return true;
+    } catch (_) {
+      _message('Could not load your saved trails.');
+      return false;
+    }
   }
 
   Future<void> _load() async {
     try {
-      final trails = await _library.load();
       final regions = await _tiles.regions();
-      if (mounted) {
-        setState(() {
-          _trails = trails;
-          _regions = regions;
-        });
-      }
-    } catch (e) {
-      _message('Could not load your saved trails or maps.');
+      if (mounted) setState(() => _regions = regions);
+    } catch (_) {
+      _message('Could not load your downloaded maps.');
     }
     try {
       await _gps.follow(requestPermission: false);
@@ -161,6 +168,11 @@ class _TrailHomeState extends State<TrailHome> {
   }
 
   Future<void> _save(Trail trail) async {
+    if (!await _libraryLoaded) {
+      throw StateError(
+        'Your saved trails could not be loaded. Restart the app before saving.',
+      );
+    }
     final next = [trail, ..._trails];
     await _library.save(next);
     if (mounted) setState(() => _trails = next);
